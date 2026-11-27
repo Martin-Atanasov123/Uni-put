@@ -1,0 +1,627 @@
+<!doctype html>
+<html lang="bg" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>УниПът — презентация</title>
+<style>
+@font-face{font-family:"InterDeck";font-weight:100 900;font-style:normal;font-display:block;
+  src:url(data:font/woff2;base64,{{FONT_CYR}}) format("woff2");unicode-range:U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116}
+@font-face{font-family:"InterDeck";font-weight:100 900;font-style:normal;font-display:block;
+  src:url(data:font/woff2;base64,{{FONT_LAT}}) format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+
+/* Токени — същите като на сайта (src/index.css) */
+:root,[data-theme="dark"]{
+  color-scheme:dark;
+  --canvas:#08111F;--surface:#0F1D32;--surface-subtle:#172A46;
+  --ink:#F8FBFF;--muted:#B8C8DE;
+  --brand:#78A7FF;--brand-fill:#78A7FF;--on-brand:#101A30;
+  --signal:#C9F27E;--on-signal:#152B29;
+  --border:#294567;--border-strong:#55759E;
+  --success:#86E0AC;--danger:#FF9CA5;
+  --stage-bg:#030812;
+}
+[data-theme="light"]{
+  color-scheme:light;
+  --canvas:#F6F8F5;--surface:#FFFFFF;--surface-subtle:#E9EFEB;
+  --ink:#152B29;--muted:#3F524D;
+  --brand:#1756D9;--brand-fill:#1756D9;--on-brand:#FFFFFF;
+  --signal:#C9F27E;--on-signal:#152B29;
+  --border:#CBD7D1;--border-strong:#6F847B;
+  --success:#17633D;--danger:#AE303C;
+  --stage-bg:#DDE5E0;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;overflow:hidden;background:var(--stage-bg);color:var(--ink);
+  font-family:"InterDeck",Inter,system-ui,sans-serif;font-feature-settings:"kern" 1,"calt" 1;
+  -webkit-font-smoothing:antialiased;transition:background-color .35s ease}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+:focus-visible{outline:3px solid var(--brand);outline-offset:3px;border-radius:6px}
+.mono{font-variant-numeric:tabular-nums;font-feature-settings:"tnum" 1,"zero" 0}
+
+/* Сцена 1280×720, мащабирана да се побере */
+#stage{position:absolute;left:50%;top:50%;width:1280px;height:720px;transform-origin:center;overflow:hidden;
+  background:var(--canvas);transition:background-color .35s ease;box-shadow:0 30px 80px rgb(0 0 0/35%)}
+.slide{position:absolute;inset:0;padding:96px 80px 92px;opacity:0;visibility:hidden;
+  transition:opacity .45s ease,visibility 0s linear .45s;
+  background-image:radial-gradient(circle,var(--border) 1.2px,transparent 1.6px);background-size:32px 32px;background-position:16px 16px}
+.slide::before{content:"";position:absolute;inset:0;background:var(--canvas);
+  -webkit-mask-image:radial-gradient(ellipse 85% 80% at 30% 40%,#000 25%,transparent 100%);mask-image:radial-gradient(ellipse 85% 80% at 30% 40%,#000 25%,transparent 100%);
+  opacity:.9;pointer-events:none;z-index:0;transition:background-color .35s ease}
+.slide>*{position:relative;z-index:1}
+.slide.active{opacity:1;visibility:visible;transition:opacity .45s ease,visibility 0s}
+
+/* Поява на елементите */
+.rv{opacity:0;transform:translateY(22px);transition:opacity .6s cubic-bezier(.16,1,.3,1),transform .6s cubic-bezier(.16,1,.3,1);transition-delay:calc(var(--d,0)*70ms + 120ms)}
+.active .rv{opacity:1;transform:none}
+.rvx{opacity:0;transform:translateX(-30px);transition:opacity .7s cubic-bezier(.16,1,.3,1),transform .7s cubic-bezier(.16,1,.3,1);transition-delay:calc(var(--d,0)*70ms + 120ms)}
+.active .rvx{opacity:1;transform:none}
+.pop{opacity:0;transform:scale(.6);transition:opacity .45s ease,transform .5s cubic-bezier(.34,1.56,.64,1);transition-delay:calc(var(--d,0)*90ms + 200ms)}
+.active .pop{opacity:1;transform:none}
+
+/* Рамка: лого, брояч, път отдолу */
+.chrome-top{position:absolute;left:80px;right:80px;top:34px;display:flex;align-items:center;justify-content:space-between;z-index:5;font-size:15px;font-weight:700;color:var(--muted)}
+.brand{display:flex;align-items:center;gap:10px;color:var(--ink);font-weight:800;letter-spacing:-.02em;font-size:18px}
+.brand img{height:30px;width:auto}
+.counter{letter-spacing:.08em}
+.counter b{color:var(--ink)}
+.route{position:absolute;left:80px;right:80px;bottom:30px;height:30px;z-index:5;display:flex;align-items:center}
+.route::before{content:"";position:absolute;left:6px;right:6px;top:50%;height:2px;background:var(--border-strong);opacity:.55}
+.route .fill{position:absolute;left:6px;top:50%;height:2px;background:var(--signal);width:0;transition:width .6s cubic-bezier(.16,1,.3,1)}
+.route ol{list-style:none;display:flex;justify-content:space-between;width:100%;position:relative}
+.route button{width:44px;height:30px;display:grid;place-items:center;margin:0 -16px}
+.route i{display:block;width:12px;height:12px;border-radius:50%;background:var(--canvas);border:2px solid var(--border-strong);transition:all .3s ease}
+.route li.done i{background:var(--brand-fill);border-color:var(--brand-fill)}
+.route li.on i{background:var(--signal);border-color:var(--signal);transform:scale(1.5)}
+.hint{position:absolute;right:80px;bottom:62px;font-size:13px;color:var(--muted);opacity:.8;z-index:5}
+kbd{font:inherit;font-weight:700;border:1px solid var(--border-strong);border-radius:6px;padding:1px 7px;color:var(--ink)}
+
+/* Типография */
+.eyebrow{display:inline-flex;align-items:center;gap:10px;font-size:15px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:var(--brand)}
+.eyebrow::before{content:"";width:34px;height:3px;background:var(--signal);border-radius:2px}
+h1,h2{font-weight:800;letter-spacing:-.045em;line-height:1.02;text-wrap:balance}
+h2{font-size:64px}
+.lead{font-size:24px;line-height:1.45;color:var(--muted);max-width:30em;text-wrap:pretty}
+.hl{background:var(--signal);color:var(--on-signal);padding:0 .16em;border-radius:.12em;box-decoration-break:clone;-webkit-box-decoration-break:clone}
+
+/* 1. Корица */
+.s1 h1{font-size:132px;line-height:.92;margin:26px 0 34px;max-width:9.5em}
+.s1 .sub{font-size:26px;color:var(--muted);max-width:19em;line-height:1.35}
+.s1 .by{position:absolute;left:80px;bottom:82px;display:flex;gap:34px;font-size:18px;font-weight:700;color:var(--muted)}
+.s1 .by b{color:var(--ink)}
+.s1 .site{color:var(--brand)}
+.s1 svg.path{position:absolute;right:34px;top:70px;width:560px;height:560px;z-index:1;overflow:visible}
+.path .line{fill:none;stroke:var(--brand-fill);stroke-width:5;stroke-linecap:round;stroke-dasharray:1400;stroke-dashoffset:1400}
+.active .path .line{animation:draw 2.6s .5s cubic-bezier(.4,0,.2,1) forwards}
+@keyframes draw{to{stroke-dashoffset:0}}
+.path .node{fill:var(--canvas);stroke:var(--ink);stroke-width:4;opacity:0;transform-box:fill-box;transform-origin:center}
+.path .node.end{fill:var(--signal);stroke:var(--signal)}
+.active .path .node{animation:nodein .5s cubic-bezier(.34,1.56,.64,1) forwards;animation-delay:calc(var(--t)*1s + .5s)}
+@keyframes nodein{from{opacity:0;transform:scale(.2)}to{opacity:1;transform:scale(1)}}
+.path text{font-size:15px;font-weight:800;fill:var(--ink);opacity:0}
+.active .path text{animation:fadein .5s forwards;animation-delay:calc(var(--t)*1s + .7s)}
+@keyframes fadein{to{opacity:1}}
+.marq{position:absolute;left:0;right:0;bottom:134px;height:18px;overflow:hidden;opacity:.38;white-space:nowrap;font-size:14px;font-weight:600;color:var(--muted);z-index:1;font-family:ui-monospace,Consolas,monospace}
+.marq div{display:inline-block;animation:marq 60s linear infinite}
+@keyframes marq{to{transform:translateX(-50%)}}
+
+/* 2. Проблем */
+.s2 h2{font-size:54px;max-width:9em}
+.s2 .left{position:absolute;left:80px;top:128px;width:560px}
+.s2 .big51{display:flex;align-items:center;gap:22px;margin-top:30px}
+.s2 .big51 b{font-size:140px;font-weight:800;letter-spacing:-.06em;line-height:.8;color:var(--on-signal);background:var(--signal);padding:.1em .12em .06em;border-radius:.1em}
+.s2 .big51 span{font-size:24px;line-height:1.25;font-weight:700;max-width:9.5em}
+.s2 .quiet{margin-top:22px;font-size:21px;color:var(--muted);max-width:19em;line-height:1.4}
+.fcard{position:absolute;width:420px;background:var(--surface);border:1.5px solid var(--border-strong);border-radius:18px;padding:18px 22px;box-shadow:0 14px 34px rgb(0 0 0/22%)}
+.fcard small{display:block;font-size:13px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--brand);margin-bottom:8px}
+.fcard code{display:block;font-family:ui-monospace,Consolas,monospace;font-size:16.5px;line-height:1.45;color:var(--ink);overflow-wrap:anywhere}
+.fcard.a{right:70px;top:120px;transform:rotate(3deg)}
+.fcard.b{right:230px;top:260px;transform:rotate(-3.5deg)}
+.fcard.c{right:50px;top:390px;transform:rotate(2deg);width:380px}
+.fcard.d{right:300px;top:510px;transform:rotate(-2deg);width:360px}
+.active .fcard.a{animation:float 7s ease-in-out infinite}
+.active .fcard.b{animation:float 8s -2s ease-in-out infinite}
+.active .fcard.c{animation:float 9s -4s ease-in-out infinite}
+.active .fcard.d{animation:float 7.5s -1s ease-in-out infinite}
+@keyframes float{50%{translate:0 -9px}}
+.fcard.rv,.fcard.pop{transition-property:opacity,transform}
+
+/* 3. Решение */
+.s3 h2{font-size:54px}
+.s3 .steps{position:absolute;left:80px;right:80px;top:236px;display:grid;grid-template-columns:repeat(3,1fr);gap:0}
+.s3 .steps::before{content:"";position:absolute;left:0;right:0;top:22px;height:5px;background:var(--brand-fill);border-radius:3px;transform:scaleX(0);transform-origin:left;transition:transform 1.4s .4s cubic-bezier(.4,0,.2,1)}
+.s3.active .steps::before{transform:scaleX(1)}
+.s3 .step{position:relative;padding-top:70px;padding-right:30px}
+.s3 .step::before{content:"";position:absolute;left:0;top:10px;width:30px;height:30px;border-radius:50%;background:var(--canvas);border:5px solid var(--ink)}
+.s3 .step:last-child::before{background:var(--signal);border-color:var(--signal)}
+.s3 .step .n{font-size:15px;font-weight:800;letter-spacing:.14em;color:var(--brand)}
+.s3 .step b{display:block;font-size:70px;font-weight:800;letter-spacing:-.05em;line-height:1.05;margin:6px 0 12px}
+.s3 .step p{font-size:20px;line-height:1.4;color:var(--muted);max-width:12em}
+.s3 .free{position:absolute;left:80px;right:80px;bottom:92px;display:flex;align-items:center;gap:16px;border:1.5px solid var(--border-strong);background:var(--surface);border-radius:16px;padding:16px 24px;font-size:20px}
+.s3 .free i{flex:none;width:12px;height:12px;border-radius:50%;background:var(--signal)}
+.s3 .free b{color:var(--ink)}
+.s3 .free span{color:var(--muted)}
+
+/* 4. Числа */
+.s4 h2{font-size:54px;max-width:14em}
+.s4 .grid{position:absolute;left:80px;right:80px;top:200px;bottom:128px;display:grid;grid-template-columns:repeat(4,1fr);grid-template-rows:repeat(3,1fr);gap:16px}
+.cell{background:var(--surface);border:1.5px solid var(--border);border-radius:22px;padding:18px 24px;display:flex;flex-direction:column;justify-content:space-between;overflow:hidden}
+.cell b{font-size:62px;font-weight:800;letter-spacing:-.05em;line-height:1}
+.cell span{font-size:19px;font-weight:600;color:var(--muted);line-height:1.25}
+.cell.hero{grid-column:span 2;grid-row:span 2;background:var(--brand-fill);border-color:var(--brand-fill);padding:26px 32px}
+.cell.hero b{font-size:210px;color:var(--on-brand);letter-spacing:-.07em;line-height:.85}
+.cell.hero span{color:var(--on-brand);font-size:30px;font-weight:800;opacity:.95}
+.cell.sig{background:var(--signal);border-color:var(--signal)}
+.cell.sig b,.cell.sig span{color:var(--on-signal)}
+.cell.wide{grid-column:span 2;flex-direction:row;align-items:center;justify-content:flex-start;gap:24px}
+.cell.wide b{font-size:70px}
+.s4 .src{position:absolute;left:80px;bottom:92px;font-size:16px;color:var(--muted)}
+
+/* 5. Бал */
+.s5 h2{font-size:52px}
+.s5 .calc{position:absolute;left:80px;top:196px;width:700px;background:var(--surface);border:1.5px solid var(--border-strong);border-radius:24px;padding:24px 28px}
+.s5 .calc header{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:14px}
+.s5 .calc header b{font-size:21px;letter-spacing:-.02em}
+.s5 .calc header span{font-size:14px;font-weight:700;color:var(--muted);letter-spacing:.06em;text-transform:uppercase}
+.slot{display:grid;grid-template-columns:70px 1fr auto;align-items:center;gap:16px;padding:13px 0;border-top:1px solid var(--border)}
+.slot .k{font-size:34px;font-weight:800;letter-spacing:-.04em;color:var(--brand)}
+.slot .alts{font-size:16px;line-height:1.35;color:var(--muted)}
+.slot .alts b{display:block;color:var(--ink);font-size:18px}
+.step2{display:flex;align-items:center;border:1.5px solid var(--border-strong);border-radius:14px;overflow:hidden;background:var(--canvas)}
+.step2 button{width:44px;height:48px;font-size:24px;font-weight:700;color:var(--ink)}
+.step2 button:hover{background:var(--surface-subtle)}
+.step2 output{min-width:70px;text-align:center;font-size:26px;font-weight:800}
+.s5 .formula{position:absolute;left:80px;top:612px;width:700px;font-family:ui-monospace,Consolas,monospace;font-size:14.5px;color:var(--muted);line-height:1.4}
+.s5 .result{position:absolute;right:80px;top:196px;width:380px;display:flex;flex-direction:column;gap:14px}
+.s5 .score{background:var(--signal);color:var(--on-signal);border-radius:26px;padding:26px 30px}
+.s5 .score small{display:block;font-size:15px;font-weight:800;letter-spacing:.12em;text-transform:uppercase}
+.s5 .score b{display:block;font-size:112px;font-weight:800;letter-spacing:-.06em;line-height:.95;margin:8px 0 6px}
+.s5 .score em{font-style:normal;font-size:22px;font-weight:700}
+.s5 .bar{height:12px;border-radius:6px;background:var(--surface-subtle);overflow:hidden;border:1px solid var(--border)}
+.s5 .bar i{display:block;height:100%;width:0;background:var(--brand-fill);border-radius:6px;transition:width .5s cubic-bezier(.16,1,.3,1)}
+.s5 .hist{background:var(--surface);border:1.5px solid var(--border);border-radius:18px;padding:16px 20px;font-size:17px;line-height:1.45;color:var(--muted)}
+.s5 .hist b{color:var(--ink);font-size:24px}
+.s5 .why{font-size:15px;color:var(--muted)}
+
+/* 6. Архитектура */
+.s6 h2{font-size:54px}
+.s6 svg.arch{position:absolute;left:60px;top:158px;width:1160px;height:372px;overflow:visible}
+.arch rect.box{fill:var(--surface);stroke:var(--border-strong);stroke-width:2}
+.arch rect.pg{fill:var(--brand-fill);stroke:var(--brand-fill)}
+.arch rect.sg{fill:var(--signal);stroke:var(--signal)}
+.arch text{fill:var(--ink);font-weight:800;font-size:19px;letter-spacing:-.01em}
+.arch text.s{fill:var(--muted);font-weight:600;font-size:14px}
+.arch text.pgt{fill:var(--on-brand)}
+.arch text.sgt{fill:var(--on-signal)}
+.arch .wire{fill:none;stroke:var(--border-strong);stroke-width:2.5;stroke-dasharray:6 7}
+.arch .dot{fill:var(--signal)}
+.s6 .facts{position:absolute;left:80px;right:80px;bottom:84px;display:flex;gap:14px}
+.s6 .facts div{flex:1;background:var(--surface);border:1.5px solid var(--border);border-radius:16px;padding:12px 16px;font-size:15px;line-height:1.35;color:var(--muted)}
+.s6 .facts b{display:block;color:var(--ink);font-size:17px;margin-bottom:2px}
+
+/* 7. Ядра */
+.s7 h2{font-size:56px}
+.s7 .col{position:absolute;top:214px;bottom:150px}
+.s7 .c1{left:80px;width:470px}
+.s7 .c2{right:80px;width:600px}
+.s7 .eq{margin-top:6px;font-size:60px;font-weight:800;letter-spacing:-.05em;line-height:1.05}
+.s7 .eq i{font-style:normal;color:var(--brand)}
+.s7 .col p{margin-top:14px;font-size:19px;line-height:1.45;color:var(--muted);max-width:22em}
+.s7 ul{list-style:none;margin-top:20px;display:grid;gap:10px}
+.s7 li{display:flex;gap:12px;align-items:center;font-size:19px;font-weight:600}
+.s7 li::before{content:"";flex:none;width:10px;height:10px;border-radius:50%;background:var(--signal)}
+.s7 svg.hex{position:absolute;right:0;top:-4px;width:262px;height:262px;overflow:visible}
+.hex .ring{fill:none;stroke:var(--border-strong);stroke-width:2}
+.hex .ax{stroke:var(--border);stroke-width:1.5}
+.hex .prof{fill:color-mix(in srgb,var(--brand-fill) 32%,transparent);stroke:var(--brand-fill);stroke-width:3.5;stroke-linejoin:round;transform-origin:165px 165px;transform:scale(.05);opacity:0;transition:transform 1.1s .5s cubic-bezier(.34,1.3,.64,1),opacity .5s .5s}
+.active .hex .prof{transform:scale(1);opacity:1}
+.hex circle.v{fill:var(--canvas);stroke:var(--ink);stroke-width:3}
+.hex text{font-size:20px;font-weight:800;fill:var(--ink);text-anchor:middle;dominant-baseline:central}
+.s7 .strip{position:absolute;left:80px;right:80px;bottom:96px;background:var(--signal);color:var(--on-signal);border-radius:18px;padding:18px 28px;font-size:23px;font-weight:800;letter-spacing:-.02em}
+
+/* 8. Качество */
+.s8 h2{font-size:58px}
+.s8 .big{position:absolute;left:80px;top:212px}
+.s8 .big b{display:block;font-size:230px;font-weight:800;letter-spacing:-.07em;line-height:.85;color:var(--brand)}
+.s8 .big span{display:block;font-size:30px;font-weight:800;margin-top:8px}
+.s8 .mini{position:absolute;left:80px;top:488px;display:flex;gap:16px}
+.s8 .mini div{background:var(--surface);border:1.5px solid var(--border);border-radius:18px;padding:14px 22px;min-width:150px}
+.s8 .mini b{display:block;font-size:44px;font-weight:800;letter-spacing:-.04em;line-height:1}
+.s8 .mini span{font-size:16px;color:var(--muted);font-weight:600}
+.s8 .pipe{position:absolute;right:80px;top:214px;width:520px}
+.s8 .pipe h3{font-size:15px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);margin-bottom:12px}
+.s8 .pipe ol{list-style:none;position:relative}
+.s8 .pipe ol::before{content:"";position:absolute;left:14px;top:14px;bottom:14px;width:4px;background:var(--brand-fill);border-radius:2px;transform:scaleY(0);transform-origin:top;transition:transform 1.4s .4s cubic-bezier(.4,0,.2,1)}
+.s8.active .pipe ol::before{transform:scaleY(1)}
+.s8 .pipe li{position:relative;padding:10px 0 10px 56px;font-size:23px;font-weight:700;letter-spacing:-.02em}
+.s8 .pipe li::before{content:"";position:absolute;left:3px;top:50%;margin-top:-12px;width:24px;height:24px;border-radius:50%;background:var(--canvas);border:4px solid var(--ink)}
+.s8 .pipe li:last-child::before{background:var(--signal);border-color:var(--signal)}
+.s8 .pipe li small{display:block;font-size:15px;font-weight:600;color:var(--muted);letter-spacing:0}
+.s8 .note{position:absolute;right:80px;bottom:92px;width:520px;font-size:16.5px;color:var(--muted);line-height:1.4}
+
+/* 9. Дизайн */
+.s9 h2{font-size:58px}
+.s9 .tg{position:absolute;left:80px;top:196px;display:flex;align-items:center;gap:16px}
+.switch{position:relative;width:132px;height:60px;border-radius:30px;background:var(--surface);border:2px solid var(--border-strong);display:flex;align-items:center}
+.switch i{position:absolute;left:5px;top:5px;width:46px;height:46px;border-radius:50%;background:var(--signal);transition:transform .4s cubic-bezier(.34,1.56,.64,1)}
+[data-theme="light"] .switch i{transform:translateX(72px)}
+.switch span{position:relative;flex:1;text-align:center;font-size:22px;z-index:1}
+.s9 .tg p{font-size:18px;color:var(--muted);max-width:11em;line-height:1.3}
+.s9 .sw{position:absolute;left:80px;top:290px;display:grid;grid-template-columns:repeat(3,200px);gap:12px}
+.sw div{height:92px;border-radius:16px;border:1.5px solid var(--border-strong);padding:10px 14px;display:flex;flex-direction:column;justify-content:flex-end;font-size:14px;font-weight:700}
+.sw small{font-weight:600;opacity:.85;font-size:13px}
+.sw .c-canvas{background:var(--canvas);color:var(--ink)}
+.sw .c-surface{background:var(--surface);color:var(--ink)}
+.sw .c-border{background:var(--border);color:var(--ink)}
+.sw .c-brand{background:var(--brand-fill);color:var(--on-brand);border-color:var(--brand-fill)}
+.sw .c-signal{background:var(--signal);color:var(--on-signal);border-color:var(--signal)}
+.sw .c-ink{background:var(--ink);color:var(--canvas);border-color:var(--ink)}
+.s9 .type{position:absolute;left:80px;top:500px;display:flex;align-items:flex-end;gap:22px}
+.s9 .type b{font-size:120px;font-weight:800;letter-spacing:-.06em;line-height:.8}
+.s9 .type span{font-size:19px;color:var(--muted);line-height:1.35;padding-bottom:4px}
+.s9 .type span strong{color:var(--ink)}
+.s9 .ui{position:absolute;right:80px;top:200px;width:470px;background:var(--surface);border:1.5px solid var(--border-strong);border-radius:24px;padding:24px;display:grid;gap:14px}
+.ui .btn{height:54px;border-radius:12px;background:var(--brand-fill);color:var(--on-brand);font-weight:800;font-size:18px}
+.ui .ghost{height:48px;border-radius:12px;border:1.5px solid var(--border-strong);font-weight:700;font-size:17px}
+.ui .row{display:flex;gap:10px;flex-wrap:wrap}
+.ui .chip{height:38px;padding:0 16px;border:1.5px solid var(--border-strong);border-radius:99px;display:inline-flex;align-items:center;font-weight:700;font-size:15px}
+.ui .chip.on{background:var(--ink);color:var(--canvas);border-color:var(--ink)}
+.ui .in{height:52px;border:1.5px solid var(--border-strong);border-radius:12px;display:flex;align-items:center;padding:0 16px;font-size:20px;font-weight:700;background:var(--canvas);box-shadow:0 0 0 3px color-mix(in srgb,var(--brand-fill) 35%,transparent);border-color:var(--brand)}
+.ui .badge{display:inline-flex;align-items:center;gap:8px;font-weight:800;font-size:17px;color:var(--success)}
+.ui .badge::before{content:"▲";font-size:13px}
+.s9 .rules{position:absolute;right:80px;top:500px;width:470px;display:grid;gap:5px;font-size:15.5px;color:var(--muted)}
+.s9 .rules b{color:var(--ink)}
+
+/* 10. Демо */
+.s10 .url{position:absolute;left:80px;top:150px;font-size:140px;font-weight:800;letter-spacing:-.065em;line-height:1}
+.s10 .url span{display:block;width:fit-content;margin-top:10px;line-height:1.25;border-radius:.1em}
+.s10 .list{position:absolute;left:80px;top:400px;width:620px;list-style:none}
+.s10 .list li{position:relative;padding:9px 0 9px 56px;font-size:24px;font-weight:700;letter-spacing:-.02em}
+.s10 .list li::before{content:"";position:absolute;left:3px;top:50%;margin-top:-12px;width:24px;height:24px;border-radius:50%;background:var(--canvas);border:4px solid var(--ink)}
+.s10 .list li:last-child::before{background:var(--signal);border-color:var(--signal)}
+.s10 .list::after{content:"";position:absolute;left:14px;top:28px;bottom:28px;width:4px;background:var(--brand-fill);border-radius:2px;z-index:-1}
+.s10 .live{position:absolute;right:80px;bottom:110px;display:flex;align-items:center;gap:18px;font-size:30px;font-weight:800;letter-spacing:-.02em}
+.s10 .live i{width:22px;height:22px;border-radius:50%;background:var(--signal);animation:pulse 1.6s ease-out infinite}
+@keyframes pulse{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--signal) 70%,transparent)}100%{box-shadow:0 0 0 24px transparent}}
+.s10 .who{position:absolute;right:80px;top:176px;text-align:right;font-size:18px;font-weight:700;color:var(--muted);line-height:1.6}
+.s10 .who b{color:var(--ink)}
+
+@media (prefers-reduced-motion:reduce){
+  *{animation:none!important;transition:none!important}
+  .rv,.rvx,.pop{opacity:1!important;transform:none!important}
+  .path .line{stroke-dashoffset:0}.path .node,.path text{opacity:1}
+  .s3 .steps::before,.s8 .pipe ol::before{transform:none}
+  .hex .prof{transform:none;opacity:1}
+}
+
+/* Печат / PDF: всеки слайд на отделна страница, крайно състояние */
+@page{size:1280px 720px;margin:0}
+@media print{
+  html,body{overflow:visible;height:auto;background:var(--canvas)}
+  #stage{position:static;transform:none!important;width:1280px;height:auto;box-shadow:none;overflow:visible}
+  .slide{position:relative;display:block;height:720px;opacity:1!important;visibility:visible!important;break-after:page;page-break-after:always;overflow:hidden}
+  .rv,.rvx,.pop{opacity:1!important;transform:none!important}
+  .path .line{stroke-dashoffset:0!important}.path .node,.path text{opacity:1!important}
+  .s3 .steps::before,.s8 .pipe ol::before{transform:none!important}
+  .hex .prof{transform:none!important;opacity:1!important}
+  .chrome-top,.route,.hint{display:none}
+  .slide .pr-top{display:flex}
+  *{-webkit-print-color-adjust:exact;print-color-adjust:exact;animation:none!important}
+}
+.pr-top{display:none}
+</style>
+</head>
+<body>
+<div id="stage" aria-live="off">
+
+<div class="chrome-top" aria-hidden="true">
+  <div class="brand"><img src="data:image/png;base64,{{LOGO}}" alt="">УниПът</div>
+  <div class="counter mono"><b id="cur">01</b> / <span id="tot">10</span></div>
+</div>
+
+<!-- 1 · Корица -->
+<section class="slide s1" aria-label="УниПът">
+  <p class="eyebrow rv" style="--d:0">859 специалности · 51 университета · безплатно</p>
+  <h1 class="rv" style="--d:1">Какво да уча<br>и <span class="hl">къде?</span></h1>
+  <p class="sub rv" style="--d:3">УниПът — разпределено приложение за избор на образование: интереси, бал и срокове на едно място.</p>
+  <svg class="path" viewBox="0 0 560 560" aria-hidden="true">
+    <path class="line" d="M20 520 C 120 470, 80 330, 200 300 S 330 330, 360 220 S 470 110, 520 40"/>
+    <circle class="node" style="--t:.35" cx="20" cy="520" r="14"/>
+    <circle class="node" style="--t:.95" cx="200" cy="300" r="14"/>
+    <circle class="node" style="--t:1.55" cx="360" cy="220" r="14"/>
+    <circle class="node end" style="--t:2.3" cx="520" cy="40" r="20"/>
+    <text style="--t:.35" x="42" y="548">Интереси</text>
+    <text style="--t:.95" x="222" y="334">Бал</text>
+    <text style="--t:1.55" x="382" y="254">Срокове</text>
+    <text style="--t:2.3" x="396" y="22">Твоят път</text>
+  </svg>
+  <div class="by rv" style="--d:5"><span><b>Мартин Атанасов</b> · <b>Ивън Минков</b></span><span class="site">uniput.eu</span></div>
+  <div class="marq" aria-hidden="true"><div>3×Изпит(Мат/Инф)/ДЗИ(Мат/Инф/ИТ) + 2×Мат(дипл.) + Мат/Инф/ИТ(дипл.) &nbsp;·&nbsp; ДЗИ(БЕЛ) + 3×Изпит(Био) + 3×Изпит(Хим) &nbsp;·&nbsp; СО + 3×Изпит(БЕЛ)/3×ДЗИ(БЕЛ) &nbsp;·&nbsp; 3.25×Изпит(Мат)/3.25×ДЗИ¹(Мат)/2.75×ДЗИ¹(ИТ) + Мат(д) &nbsp;·&nbsp; 3×Изпит(Мат/Инф)/ДЗИ(Мат/Инф/ИТ) + 2×Мат(дипл.) + Мат/Инф/ИТ(дипл.) &nbsp;·&nbsp; ДЗИ(БЕЛ) + 3×Изпит(Био) + 3×Изпит(Хим) &nbsp;·&nbsp; СО + 3×Изпит(БЕЛ)/3×ДЗИ(БЕЛ) &nbsp;·&nbsp; 3.25×Изпит(Мат)/3.25×ДЗИ¹(Мат)/2.75×ДЗИ¹(ИТ) + Мат(д) &nbsp;·&nbsp;</div></div>
+</section>
+
+<!-- 2 · Проблем -->
+<section class="slide s2" aria-label="Проблем">
+  <div class="left">
+    <p class="eyebrow rv" style="--d:0">Проблемът</p>
+    <h2 class="rv" style="margin-top:18px;--d:1">Един избор. Десетки различни формули.</h2>
+    <div class="big51 rv" style="--d:2"><b class="mono">51</b><span>университета, 51 начина да се смята бал</span></div>
+    <p class="quiet rv" style="--d:3">Една сгрешена точка променя решението — а ученикът смята на ръка.</p>
+  </div>
+  <div class="fcard a pop" style="--d:2"><small>Пловдивски университет · Информатика</small><code>3×Изпит(Мат/Инф)/ДЗИ(Мат/Инф/ИТ) + 2×Мат(дипл.) + Мат/Инф/ИТ(дипл.)</code></div>
+  <div class="fcard b pop" style="--d:3"><small>Тракийски университет · Медицина</small><code>ДЗИ(БЕЛ) + 3×Изпит(Био) + 3×Изпит(Хим)</code></div>
+  <div class="fcard c pop" style="--d:4"><small>УНСС · Медии и журналистика</small><code>СО + 3×Изпит(БЕЛ)/3×ДЗИ(БЕЛ)</code></div>
+  <div class="fcard d pop" style="--d:5"><small>Софийски университет · Информатика</small><code>3.25×Изпит(Мат)/3.25×ДЗИ¹(Мат)/ 2.75×ДЗИ¹(ИТ)… + Мат(д)</code></div>
+</section>
+
+<!-- 3 · Решение -->
+<section class="slide s3" aria-label="Решение">
+  <p class="eyebrow rv" style="--d:0">Решението</p>
+  <h2 class="rv" style="margin-top:18px;--d:1">Пътят на ученика — на едно място.</h2>
+  <div class="steps">
+    <div class="step rvx" style="--d:3"><span class="n">01</span><b>Открий</b><p>каталог по направления и кариерен тест по интереси</p></div>
+    <div class="step rvx" style="--d:5"><span class="n">02</span><b>Сравни</b><p>бал по точната формула на всяка програма</p></div>
+    <div class="step rvx" style="--d:7"><span class="n">03</span><b>Планирай</b><p>срокове за прием, любими и въведени оценки</p></div>
+  </div>
+  <div class="free rv" style="--d:8"><i></i><span><b>Първият полезен резултат — без регистрация.</b> Акаунтът добавя синхронизация и история, но не заключва калкулатора, каталога и теста.</span></div>
+</section>
+
+<!-- 4 · Числа -->
+<section class="slide s4" aria-label="Продуктът в числа">
+  <p class="eyebrow rv" style="--d:0">Продуктът</p>
+  <h2 class="rv" style="margin-top:14px;--d:1">Реални данни, не макет.</h2>
+  <div class="grid">
+    <div class="cell hero pop" style="--d:2"><b class="mono" data-n="859">859</b><span>специалности в каталога</span></div>
+    <div class="cell pop" style="--d:3"><b class="mono" data-n="51">51</b><span>университета</span></div>
+    <div class="cell pop" style="--d:4"><b class="mono" data-n="17">17</b><span>града</span></div>
+    <div class="cell sig pop" style="--d:5"><b class="mono" data-n="1269">1269</b><span>програми с формула</span></div>
+    <div class="cell pop" style="--d:6"><b class="mono" data-n="68">68</b><span>общежития в 9 града</span></div>
+    <div class="cell wide pop" style="--d:7"><b class="mono" data-n="910">910</b><span>специалности в RIASEC каталога на кариерния тест</span></div>
+    <div class="cell wide pop" style="--d:8"><b class="mono" data-n="1002">1002</b><span>професии с интересов профил (O*NET)</span></div>
+  </div>
+  <p class="src rv" style="--d:9">Прием 2026/2027 · числата се сверяват с базата преди всяко издание (<span style="font-family:ui-monospace,Consolas,monospace">npm run verify:stats</span>).</p>
+</section>
+
+<!-- 5 · Бал -->
+<section class="slide s5" aria-label="Приемен бал">
+  <p class="eyebrow rv" style="--d:0">Как се смята бал</p>
+  <h2 class="rv" style="margin-top:14px;--d:1">Всяко събираемо — свой коефициент.</h2>
+  <div class="calc rv" style="--d:2">
+    <header><b>Информатика · Пловдивски университет</b><span>реална формула</span></header>
+    <div class="slot"><div class="k">×3</div><div class="alts"><b>Най-високата от</b>Изпит Мат / Инф · ДЗИ Мат / Инф / ИТ</div>
+      <div class="step2"><button type="button" data-g="0" data-s="-0.25" aria-label="Намали оценката на изпита">−</button><output id="g0" class="mono">5.50</output><button type="button" data-g="0" data-s="0.25" aria-label="Увеличи оценката на изпита">+</button></div></div>
+    <div class="slot"><div class="k">×2</div><div class="alts"><b>Математика</b>оценка от дипломата</div>
+      <div class="step2"><button type="button" data-g="1" data-s="-0.25" aria-label="Намали оценката по математика">−</button><output id="g1" class="mono">5.75</output><button type="button" data-g="1" data-s="0.25" aria-label="Увеличи оценката по математика">+</button></div></div>
+    <div class="slot"><div class="k">×1</div><div class="alts"><b>Най-високата от</b>Математика (диплома) · ДЗИ Инф / ИТ</div>
+      <div class="step2"><button type="button" data-g="2" data-s="-0.25" aria-label="Намали третата оценка">−</button><output id="g2" class="mono">6.00</output><button type="button" data-g="2" data-s="0.25" aria-label="Увеличи третата оценка">+</button></div></div>
+  </div>
+  <p class="formula rv" style="--d:3">3×Изпит(Мат/Инф)/ДЗИ(Мат/Инф/ИТ) + 2×Мат(дипл.) + Мат/Инф/ИТ(дипл.)</p>
+  <div class="result">
+    <div class="score pop" style="--d:3"><small>Твоят бал</small><b id="score" class="mono">34.00</b><em>от <span id="max">36</span> възможни</em></div>
+    <div class="bar" aria-hidden="true"><i id="bar"></i></div>
+    <div class="hist rv" style="--d:5">Минимален бал 2025 (3-то класиране): <b class="mono">18.00</b><br><span class="why">Исторически ориентир — не гарантира прием.</span></div>
+  </div>
+</section>
+
+<!-- 6 · Архитектура -->
+<section class="slide s6" aria-label="Архитектура">
+  <p class="eyebrow rv" style="--d:0">Архитектура</p>
+  <h2 class="rv" style="margin-top:14px;--d:1">Разпределена система.</h2>
+  <svg class="arch" viewBox="0 0 1160 420" aria-label="Схема: браузър, Netlify, Supabase, PostgreSQL, имейл услуга" role="img">
+    <defs>
+      <path id="w1" d="M250 260 L420 90"/><path id="w2" d="M250 260 L420 190"/><path id="w3" d="M250 260 L420 290"/><path id="w4" d="M250 260 L420 380"/>
+      <path id="w5" d="M640 90 L860 200"/><path id="w6" d="M640 190 L860 200"/><path id="w7" d="M640 380 L860 215"/>
+      <path id="w8" d="M640 380 L900 380"/><path id="w0" d="M130 90 L130 205"/>
+    </defs>
+    <g class="wires">
+      <use href="#w0" class="wire"/><use href="#w1" class="wire"/><use href="#w2" class="wire"/><use href="#w3" class="wire"/><use href="#w4" class="wire"/>
+      <use href="#w5" class="wire"/><use href="#w6" class="wire"/><use href="#w7" class="wire"/><use href="#w8" class="wire"/>
+    </g>
+    <rect class="box" x="30" y="40" width="200" height="60" rx="16"/><text x="52" y="76">Netlify · CDN</text>
+    <rect class="box" x="30" y="205" width="220" height="110" rx="20"/><text x="52" y="248">Браузър</text><text class="s" x="52" y="274">React 19 · Vite · маршрути</text><text class="s" x="52" y="296">валидация · UI състояния</text>
+    <rect class="box" x="420" y="60" width="220" height="60" rx="16"/><text x="442" y="96">Data API · REST</text>
+    <rect class="box" x="420" y="160" width="220" height="60" rx="16"/><text x="442" y="196">Auth · сесии</text>
+    <rect class="box" x="420" y="260" width="220" height="60" rx="16"/><text x="442" y="296">Storage · снимки</text>
+    <rect class="box" x="420" y="350" width="220" height="60" rx="16"/><text x="442" y="386">Edge Functions</text>
+    <rect class="box pg" x="860" y="150" width="270" height="110" rx="22"/><text class="pgt" x="884" y="194">PostgreSQL</text><text class="s pgt" x="884" y="220">RLS политики · индекси</text><text class="s pgt" x="884" y="242">20 SQL миграции</text>
+    <rect class="box sg" x="900" y="350" width="230" height="60" rx="16"/><text class="sgt" x="922" y="386">Имейл · Resend</text>
+    <circle class="dot" r="6"><animateMotion dur="3.2s" repeatCount="indefinite"><mpath href="#w1"/></animateMotion></circle>
+    <circle class="dot" r="6"><animateMotion dur="3.6s" begin="-1s" repeatCount="indefinite"><mpath href="#w2"/></animateMotion></circle>
+    <circle class="dot" r="6"><animateMotion dur="3.4s" begin="-2s" repeatCount="indefinite"><mpath href="#w4"/></animateMotion></circle>
+    <circle class="dot" r="6"><animateMotion dur="2.6s" begin="-.5s" repeatCount="indefinite"><mpath href="#w5"/></animateMotion></circle>
+    <circle class="dot" r="6"><animateMotion dur="2.8s" begin="-1.4s" repeatCount="indefinite"><mpath href="#w7"/></animateMotion></circle>
+    <circle class="dot" r="6"><animateMotion dur="2.4s" begin="-.8s" repeatCount="indefinite"><mpath href="#w8"/></animateMotion></circle>
+    <circle class="dot" r="6"><animateMotion dur="2.2s" begin="-.3s" repeatCount="indefinite"><mpath href="#w0"/></animateMotion></circle>
+  </svg>
+  <div class="facts rv" style="--d:3">
+    <div><b>Филтри и страници — в базата</b>каталогът не тегли всичко и не филтрира в браузъра</div>
+    <div><b>Търсене с изчакване 300 ms</b>без заявка при всеки натиснат клавиш</div>
+    <div><b>≈115 реда вместо ≈1300</b>обобщението на каталога се смята от PostgreSQL</div>
+  </div>
+</section>
+
+<!-- 7 · Ядра -->
+<section class="slide s7" aria-label="Алгоритми">
+  <p class="eyebrow rv" style="--d:0">Алгоритми</p>
+  <h2 class="rv" style="margin-top:14px;--d:1">Две ядра, които могат да се проверят.</h2>
+  <div class="col c1">
+    <div class="eq rv" style="--d:2">Σ <i>коеф.</i> × <i>оценка</i></div>
+    <p class="rv" style="--d:3">За всяко събираемо системата избира най-добрата валидна алтернатива, умножава я по коефициента и сумира.</p>
+    <ul class="rv" style="--d:4"><li>формулата е в данните, не в кода</li><li>оценки само между 2.00 и 6.00</li><li>изрично „липсва оценка“, не мълчалив 0</li></ul>
+  </div>
+  <div class="col c2">
+    <svg class="hex" viewBox="0 0 330 330" aria-label="RIASEC шестоъгълник" role="img">
+      <polygon class="ring" points="165,10 299,87.5 299,242.5 165,320 31,242.5 31,87.5"/>
+      <polygon class="ring" points="165,88 232,126.7 232,204.3 165,243 98,204.3 98,126.7" opacity=".6"/>
+      <line class="ax" x1="165" y1="165" x2="165" y2="10"/><line class="ax" x1="165" y1="165" x2="299" y2="87.5"/><line class="ax" x1="165" y1="165" x2="299" y2="242.5"/><line class="ax" x1="165" y1="165" x2="165" y2="320"/><line class="ax" x1="165" y1="165" x2="31" y2="242.5"/><line class="ax" x1="165" y1="165" x2="31" y2="87.5"/>
+      <polygon class="prof" points="165,62 270,100 244,215 165,292 84,222 70,118"/>
+      <g><circle class="v" cx="165" cy="10" r="18"/><text x="165" y="10">R</text>
+      <circle class="v" cx="299" cy="87.5" r="18"/><text x="299" y="87.5">I</text>
+      <circle class="v" cx="299" cy="242.5" r="18"/><text x="299" y="242.5">A</text>
+      <circle class="v" cx="165" cy="320" r="18"/><text x="165" y="320">S</text>
+      <circle class="v" cx="31" cy="242.5" r="18"/><text x="31" y="242.5">E</text>
+      <circle class="v" cx="31" cy="87.5" r="18"/><text x="31" y="87.5">C</text></g>
+    </svg>
+    <div class="rtxt" style="width:316px"><div class="eq rv" style="--d:2;font-size:42px">RIASEC профил</div>
+    <p class="rv" style="--d:3">30, 60 или 90 въпроса дават шестмерен профил по модела на Холанд. Подреждането на професии и специалности е детерминирано.</p></div>
+  </div>
+  <div class="strip rv" style="--d:5">Без генеративен AI в решенията. Резултатът се обяснява и се повтаря.</div>
+</section>
+
+<!-- 8 · Качество -->
+<section class="slide s8" aria-label="Качество">
+  <p class="eyebrow rv" style="--d:0">Качество</p>
+  <h2 class="rv" style="margin-top:14px;--d:1">Доказателства, не обещания.</h2>
+  <div class="big rv" style="--d:2"><b class="mono" data-n="155">155</b><span>автоматизирани теста</span></div>
+  <div class="mini">
+    <div class="pop" style="--d:4"><b class="mono">31</b><span>тест файла</span></div>
+    <div class="pop" style="--d:5"><b class="mono">20</b><span>SQL миграции</span></div>
+    <div class="pop" style="--d:6"><b class="mono">5</b><span>CI проверки</span></div>
+  </div>
+  <div class="pipe rv" style="--d:3">
+    <h3>При всеки push</h3>
+    <ol>
+      <li>Проверка на зависимостите<small>npm audit — високи уязвимости</small></li>
+      <li>ESLint<small>стил и грешки в кода</small></li>
+      <li>Vitest<small>формули, калкулатори, услуги, компоненти</small></li>
+      <li>Production build</li>
+      <li>Playwright E2E<small>критичните потоци в истински браузър</small></li>
+    </ol>
+  </div>
+  <p class="note rv" style="--d:6">Данните се проверяват отделно: <span style="font-family:ui-monospace,Consolas,monospace">verify:formulas</span> и <span style="font-family:ui-monospace,Consolas,monospace">verify:stats</span>.</p>
+</section>
+
+<!-- 9 · Дизайн -->
+<section class="slide s9" aria-label="Дизайн">
+  <p class="eyebrow rv" style="--d:0">Дизайн</p>
+  <h2 class="rv" style="margin-top:14px;--d:1">Една система. Две теми.</h2>
+  <div class="tg rv" style="--d:2"><button class="switch" id="sw" type="button" aria-label="Смени темата (T)"><i></i><span>☾</span><span>☀</span></button><p>натисни и пробвай — <kbd>T</kbd></p></div>
+  <div class="sw rv" style="--d:3">
+    <div class="c-canvas"><span>фон</span><small>--canvas</small></div>
+    <div class="c-surface"><span>повърхност</span><small>--surface</small></div>
+    <div class="c-border"><span>граница</span><small>--border</small></div>
+    <div class="c-brand"><span>основен</span><small>--brand</small></div>
+    <div class="c-signal"><span>акцент</span><small>--signal</small></div>
+    <div class="c-ink"><span>текст</span><small>--ink</small></div>
+  </div>
+  <div class="type rv" style="--d:4"><b>Аа</b><span><strong>Inter</strong><br>800 за заглавия, 400 за текст,<br>цифрите — табличен вид</span></div>
+  <div class="ui pop" style="--d:3">
+    <button class="btn" type="button" tabindex="-1">Изчисли моя бал →</button>
+    <div class="row"><span class="chip on">Информатика</span><span class="chip">Медицина</span><span class="chip">Право</span></div>
+    <div class="in mono">5.50</div>
+    <span class="badge">Над средното с 4.2 точки</span>
+  </div>
+  <div class="rules rv" style="--d:5"><span><b>Контраст на текста над 4.5:1</b> в двете теми</span><span><b>Видим клавиатурен фокус</b> и намалено движение</span><span><b>Цветовете са токени</b> — една промяна важи за целия сайт</span></div>
+</section>
+
+<!-- 10 · Демо -->
+<section class="slide s10" aria-label="Демонстрация">
+  <p class="eyebrow rv" style="--d:0">Демонстрация</p>
+  <div class="who rv" style="--d:1"><b>Мартин Атанасов</b><br><b>Ивън Минков</b></div>
+  <div class="url rv" style="--d:1">uniput.eu<span class="hl" style="font-size:44px;letter-spacing:-.03em;margin-top:18px">работещ продукт · реални данни</span></div>
+  <ol class="list rv" style="--d:3">
+    <li>Търсене на университет и специалност</li>
+    <li>Калкулатор за приемен бал</li>
+    <li>Кариерен тест и препоръки</li>
+    <li>Любими, оценки и роли</li>
+  </ol>
+  <div class="live rv" style="--d:5"><i></i>Сега — на живо</div>
+</section>
+
+<div class="hint" aria-hidden="true"><kbd>←</kbd> <kbd>→</kbd> слайдове · <kbd>T</kbd> тема · <kbd>F</kbd> цял екран</div>
+<nav class="route" aria-label="Слайдове"><div class="fill" id="fill"></div><ol id="dots"></ol></nav>
+</div>
+
+<script>
+(function(){
+  var stage=document.getElementById('stage');
+  var slides=[].slice.call(document.querySelectorAll('.slide'));
+  var dotsEl=document.getElementById('dots'), fill=document.getElementById('fill');
+  var cur=document.getElementById('cur'), tot=document.getElementById('tot');
+  var N=slides.length, i=0;
+  var reduce=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var pad=function(n){return (n<10?'0':'')+n};
+  tot.textContent=pad(N);
+  slides.forEach(function(s,k){
+    var li=document.createElement('li'), b=document.createElement('button');
+    b.type='button'; b.setAttribute('aria-label','Слайд '+(k+1)+': '+s.getAttribute('aria-label')); b.appendChild(document.createElement('i'));
+    b.addEventListener('click',function(){go(k)}); li.appendChild(b); dotsEl.appendChild(li);
+  });
+  var dots=[].slice.call(dotsEl.children);
+
+  function fit(){
+    var s=Math.min(window.innerWidth/1280, window.innerHeight/720);
+    stage.style.transform='translate(-50%,-50%) scale('+s+')';
+  }
+  window.addEventListener('resize',fit); fit();
+
+  function counters(slide){
+    if(reduce) return;
+    [].forEach.call(slide.querySelectorAll('[data-n]'),function(el){
+      var to=+el.getAttribute('data-n'), t0=null, dur=1100;
+      function tick(t){ if(t0===null) t0=t; var p=Math.min(1,(t-t0)/dur), e=1-Math.pow(1-p,3);
+        el.textContent=Math.round(to*e); if(p<1) requestAnimationFrame(tick); else el.textContent=to; }
+      el.textContent='0'; setTimeout(function(){requestAnimationFrame(tick)},350);
+    });
+  }
+  function go(n){
+    n=Math.max(0,Math.min(N-1,n));
+    slides.forEach(function(s,k){
+      var on=k===n; s.classList.toggle('active',on);
+      s.setAttribute('aria-hidden',on?'false':'true'); if(on) s.removeAttribute('inert'); else s.setAttribute('inert','');
+    });
+    dots.forEach(function(d,k){d.classList.toggle('on',k===n); d.classList.toggle('done',k<n)});
+    fill.style.width='calc((100% - 12px) * '+(n/(N-1))+')';
+    cur.textContent=pad(n+1); i=n;
+    if(history.replaceState) history.replaceState(null,'','#'+(n+1));
+    counters(slides[n]);
+  }
+  function next(){go(i+1)} function prev(){go(i-1)}
+
+  document.addEventListener('keydown',function(e){
+    if(e.target.closest&&e.target.closest('.step2')&&(e.key==='Enter'||e.key===' ')) return;
+    if(e.metaKey||e.ctrlKey||e.altKey) return;
+    var k=e.key;
+    if(k==='ArrowRight'||k==='PageDown'||(k===' '&&!e.shiftKey)){e.preventDefault();next()}
+    else if(k==='ArrowLeft'||k==='PageUp'||(k===' '&&e.shiftKey)){e.preventDefault();prev()}
+    else if(k==='Home'){go(0)} else if(k==='End'){go(N-1)}
+    else if(k==='t'||k==='T'||k==='е'||k==='Е'){toggleTheme()}
+    else if(k==='f'||k==='F'||k==='Ф'||k==='ф'){ if(document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen&&document.documentElement.requestFullscreen(); }
+  });
+  var tx=null;
+  document.addEventListener('touchstart',function(e){tx=e.touches[0].clientX},{passive:true});
+  document.addEventListener('touchend',function(e){ if(tx===null) return; var d=e.changedTouches[0].clientX-tx; if(Math.abs(d)>50){d<0?next():prev()} tx=null });
+  stage.addEventListener('click',function(e){
+    if(e.target.closest('button,a,.step2,.route,.ui,.switch')) return;
+    var r=stage.getBoundingClientRect(); (e.clientX-r.left)>r.width*0.35?next():prev();
+  });
+
+  function toggleTheme(){
+    var h=document.documentElement, t=h.getAttribute('data-theme')==='dark'?'light':'dark';
+    h.setAttribute('data-theme',t); try{localStorage.setItem('uniput_deck_theme',t)}catch(e){}
+  }
+  document.getElementById('sw').addEventListener('click',toggleTheme);
+  try{var st=localStorage.getItem('uniput_deck_theme'); if(st==='light'||st==='dark') document.documentElement.setAttribute('data-theme',st)}catch(e){}
+  if(/[?&]theme=(light|dark)/.test(location.search)) document.documentElement.setAttribute('data-theme',RegExp.$1);
+
+  // Калкулатор на слайд 5 — същата логика като на сайта: коефициент × оценка, сума
+  var g=[5.5,5.75,6.0], K=[3,2,1], MAXG=6, MING=2;
+  function calc(){
+    var s=0; for(var j=0;j<3;j++){ s+=K[j]*g[j]; document.getElementById('g'+j).textContent=g[j].toFixed(2); }
+    document.getElementById('score').textContent=s.toFixed(2);
+    document.getElementById('bar').style.width=(s/36*100)+'%';
+  }
+  [].forEach.call(document.querySelectorAll('.step2 button'),function(b){
+    b.addEventListener('click',function(){
+      var j=+b.getAttribute('data-g'), v=g[j]+(+b.getAttribute('data-s'));
+      g[j]=Math.max(MING,Math.min(MAXG,Math.round(v*100)/100)); calc();
+    });
+  });
+  calc();
+  if(reduce){ [].forEach.call(document.querySelectorAll('animateMotion'),function(a){a.parentNode.removeChild(a)}); }
+
+  var start=parseInt((location.hash||'').slice(1),10);
+  go(isNaN(start)?0:start-1);
+})();
+</script>
+</body>
+</html>
