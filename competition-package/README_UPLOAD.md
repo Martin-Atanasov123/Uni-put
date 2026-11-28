@@ -5,7 +5,7 @@
 1. `UniPut_Source_Code.zip` - изходен код без `.env.local`, `node_modules`, build output и временни файлове.
 2. `UniPut_Documentation.pdf` - официална документация в 5 страници A4.
 3. `UniPut_Documentation.docx` - редактируем източник на документацията.
-4. `UniPut_Presentation.pptx` - презентацията за защитата (PowerPoint): 10 слайда в цветовете на сайта, Morph преходи и анимации, които тръгват сами; бележки за говорене под всеки слайд.
+4. `UniPut_Presentation.pptx` - презентацията за защитата (PowerPoint): 18 слайда в цветовете на сайта — по един за всяка основна страница и QR код към uniput.eu накрая; Morph преходи и анимации, които тръгват сами; бележки за говорене под всеки слайд.
    `UniPut_Presentation.html` / `.pdf` - същата идея като уеб страница и PDF (резерв).
    `UniPut_Presentation_Dark_Final.pptx` - старата версия.
 5. `UniPut_One_Page.pdf` - рекламна едностранична диплянка.
