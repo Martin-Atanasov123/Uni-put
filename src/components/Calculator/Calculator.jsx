@@ -5,6 +5,7 @@ import { fetchDistinct } from "@/services/universityService";
 import { assessFormula } from "@/lib/formulaIntegrity";
 import { admissionSource } from "@/lib/admissionSources";
 import { calculateScore, findSeparateDiplomaKeys, isValidGradeValue } from "@/lib/scoring";
+import { isMinComparable } from "@/lib/minScore";
 import { useLocation, Link } from "react-router-dom";
 import Seo from "@/components/common/Seo";
 import JsonLd from "@/components/common/JsonLd";
@@ -738,13 +739,15 @@ export default function CalculatorPage() {
             const maxBall = Number(item.max_ball) > 0 ? Number(item.max_ball) : null;
             // Тристепенен модел: реален минимум от класиране → сравнение с него;
             // няма публикуван → само % от максималния бал, без „влизаш/не влизаш" присъда.
-            const minScore = minScores[item.id] || null;
+            const published = minScores[item.id] || null;
+            const minScore = isMinComparable(published, maxBall) ? published : null;
+            const mismatchedMin = published && !minScore ? published : null;
             const isAbove = minScore ? score >= minScore.minBall : null;
             const marginPts = minScore ? score - minScore.minBall : null;
             const chance = minScore ? admissionChanceBand(score, minScore.minBall, maxBall) : null;
-            const percentOfMax = !minScore && maxBall && score > 0 ? Math.min((score / maxBall) * 100, 100) : null;
+            const percentOfMax = !published && maxBall && score > 0 ? Math.min((score / maxBall) * 100, 100) : null;
             const hasStarted = score > 0 || hasAnyValidGrade;
-            return { item, score, formatted: score.toFixed(2), minScore, isAbove, marginPts, chance, percentOfMax, maxBall, hasStarted, hasMissing: missingSlots.length > 0, missingSlots };
+            return { item, score, formatted: score.toFixed(2), minScore, mismatchedMin, isAbove, marginPts, chance, percentOfMax, maxBall, hasStarted, hasMissing: missingSlots.length > 0, missingSlots };
         });
     }, [rowsForSelectedSpecialty, grades, hasAnyValidGrade, minScores]);
 
@@ -1428,7 +1431,7 @@ export default function CalculatorPage() {
                         transition={{ duration: 0.4, delay: 0.1 }}
                         style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill,minmax(320px,1fr))", gap: "1rem" }}
                     >
-                        {calcResults.map(({ item, score, maxBall, formatted, minScore, isAbove, marginPts, chance, percentOfMax, hasStarted, hasMissing, missingSlots }) => (
+                        {calcResults.map(({ item, score, maxBall, formatted, minScore, mismatchedMin, isAbove, marginPts, chance, percentOfMax, hasStarted, hasMissing, missingSlots }) => (
                                 <div key={item.id} style={{ background: S.surface, backdropFilter: "blur(12px)", border: `1px solid ${S.border}`, borderRadius: "1.25rem", padding: "1.5rem", display: "flex", flexDirection: "column", gap: "1rem" }}>
 
                                     {/* Top: name + score */}
@@ -1520,6 +1523,13 @@ export default function CalculatorPage() {
                                                     <AlertCircle size={12} style={{ flexShrink: 0, marginTop: "2px" }} />
                                                     Ориентир по данни от {minScore.year} г., не гаранция. Прагът се мени всяка година според броя кандидати.
                                                 </p>
+                                            </div>
+                                        )}
+
+                                        {mismatchedMin && (
+                                            <div style={{ display: "flex", alignItems: "flex-start", gap: "0.375rem", fontSize: "11px", color: "var(--brand-muted)", lineHeight: 1.5 }}>
+                                                <AlertCircle size={12} style={{ flexShrink: 0, marginTop: "2px", color: "#FBBF24" }} />
+                                                Публикуваният минимален бал за {mismatchedMin.year} г. ({mismatchedMin.minBall.toFixed(2)}) е по-висок от максималния по формулата ({maxBall}), затова не ги сравняваме. Провери условията на сайта на университета.
                                             </div>
                                         )}
 

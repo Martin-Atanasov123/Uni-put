@@ -625,6 +625,11 @@ export default function Gymnasia() {
                             ))}
                         </div>
                     )}
+                    {hasNvo && classes.length > 0 && stats.withBal === 0 && !region.noFormulas && (
+                        <p style={{ margin: "1rem 0 0", fontSize: "13.5px", lineHeight: 1.6, color: "#FBBF24" }}>
+                            Въведи и оценките от свидетелството — без тях балът не се смята.
+                        </p>
+                    )}
                     {hasNvo && stats.withBal > 0 && (
                         <p style={{ margin: "1rem 0 0", fontSize: "13.5px", lineHeight: 1.6 }}>
                             Балът ти е между <strong style={mono}>{fmt(stats.lo)}</strong> и <strong style={mono}>{fmt(stats.hi)}</strong> според паралелката.
