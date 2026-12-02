@@ -16,7 +16,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/lib/supabase";
 import { gymnasiaService } from "@/services/gymnasiaService";
 import {
-    DIPLOMA_SUBJECTS, ABILITY_EXAMS, computeBal, verdict, wishStatus, wishesAdvice, labelForKey, historyForClass, MAX_BAL,
+    DIPLOMA_SUBJECTS, ABILITY_EXAMS, normalizePoints, sanitizeInputs, computeBal, verdict, wishStatus, wishesAdvice, labelForKey, historyForClass, MAX_BAL,
 } from "@/lib/gymnasiaScore";
 
 // Региони с данни. `db` е стойността в колоната region; `rn` е името за заглавия и текст.
@@ -191,6 +191,34 @@ function HistoryTable({ cls, stage1, region }) {
     );
 }
 
+// ── Поле за точки 0–100 ──────────────────────────────────────────────────────
+// type="text" + собствена проверка: type="number" с max не спира въвеждане на 150.
+function PointsField({ id, title, value, onChange, gradeHint = false }) {
+    const [rejected, setRejected] = useState(false);
+    const v = value ?? "";
+    const looksLikeGrade = gradeHint && v !== "" && Number(v) > 0 && Number(v) <= 6;
+    const message = rejected
+        ? "Точките са от 0 до 100."
+        : looksLikeGrade ? "Това прилича на оценка. НВО се въвежда в точки (0–100)." : "";
+    return (
+        <div>
+            <label htmlFor={id} style={label}>{title}</label>
+            <input
+                id={id} type="text" inputMode="decimal" autoComplete="off" value={v} placeholder="0 – 100"
+                aria-invalid={rejected} aria-describedby={message ? `${id}-msg` : undefined}
+                onChange={(e) => {
+                    const next = normalizePoints(e.target.value);
+                    setRejected(next === null);
+                    if (next !== null) onChange(next);
+                }}
+                onBlur={() => { setRejected(false); if (v.endsWith(".")) onChange(v.slice(0, -1)); }}
+                style={{ ...input, ...mono, textAlign: "center", borderColor: rejected ? "#f87171" : "var(--brand-input-border)" }}
+            />
+            {message && <p id={`${id}-msg`} role="alert" style={{ margin: "0.375rem 0 0", fontSize: "12px", lineHeight: 1.4, color: rejected ? "#f87171" : "#FBBF24" }}>{message}</p>}
+        </div>
+    );
+}
+
 // ── Ред за паралелка ─────────────────────────────────────────────────────────
 function ClassRow({ row, year, inWish, onToggleWish, expanded, onExpand, stage1, region }) {
     const { cls, bal, missing, noFormula, hist, v } = row;
@@ -349,7 +377,7 @@ export default function Gymnasia() {
     const [stage1, setStage1] = useState([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState(false);
-    const [inputs, setInputs] = useState(() => readLS(LS_INPUTS, {}));
+    const [inputs, setInputs] = useState(() => sanitizeInputs(readLS(LS_INPUTS, {})));
     // Желанията са по област. `wishState.rid` казва за коя област е списъкът; при смяна на областта
     // (URL-ът се сменя със закъснение — React Router го прави в transition) се чете нов списък,
     // а старият никога не се записва под ключа на новата област.
@@ -414,7 +442,7 @@ export default function Gymnasia() {
     useEffect(() => {
         if (!user || hydratedFor === user.id) return;
         const g = user.user_metadata?.g7 || {};
-        accRef.current = { inputs: g.inputs || {}, wishes: g.wishes || {} };
+        accRef.current = { inputs: sanitizeInputs(g.inputs), wishes: g.wishes || {} };
         lastSaved.current = JSON.stringify(accRef.current);
         const { inputs: li } = latest.current;
         const localEmpty = !Object.values(li).some((v) => v !== "" && v !== undefined && v !== null);
@@ -561,10 +589,7 @@ export default function Gymnasia() {
                     <h2 id="g7-inputs" style={{ margin: "0 0 1rem", fontSize: "1.125rem", fontWeight: 800, letterSpacing: "-0.02em" }}>Твоите резултати</h2>
                     <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: "0.75rem", marginBottom: "1rem" }}>
                         {[["nvo_bel", "НВО БЕЛ (точки)"], ["nvo_mat", "НВО математика (точки)"]].map(([k, l]) => (
-                            <div key={k}>
-                                <label htmlFor={k} style={label}>{l}</label>
-                                <input id={k} type="number" inputMode="decimal" min={0} max={100} step={0.25} value={inputs[k] ?? ""} onChange={(e) => setInput(k, e.target.value)} placeholder="0 – 100" style={{ ...input, ...mono, textAlign: "center" }} />
-                            </div>
+                            <PointsField key={k} id={k} title={l} value={inputs[k]} onChange={(v) => setInput(k, v)} gradeHint />
                         ))}
                     </div>
                     <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "0.5rem 0.75rem", marginBottom: "0.5rem" }}>
@@ -596,10 +621,7 @@ export default function Gymnasia() {
                     {abilityOpen && (
                         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(170px, 1fr))", gap: "0.75rem", marginTop: "0.75rem" }}>
                             {ABILITY_EXAMS.map((a) => (
-                                <div key={a.key}>
-                                    <label htmlFor={a.key} style={label}>{a.label}</label>
-                                    <input id={a.key} type="number" inputMode="decimal" min={0} max={100} step={0.5} value={inputs[a.key] ?? ""} onChange={(e) => setInput(a.key, e.target.value)} placeholder="0 – 100" style={{ ...input, ...mono, textAlign: "center" }} />
-                                </div>
+                                <PointsField key={a.key} id={a.key} title={a.label} value={inputs[a.key]} onChange={(v) => setInput(a.key, v)} />
                             ))}
                         </div>
                     )}

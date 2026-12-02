@@ -24,6 +24,7 @@ export const DIPLOMA_SUBJECTS = [
     { key: "dipl_ic",   abbr: "ИЦ",   label: "История и цивилизации" },
     { key: "dipl_tp",   abbr: "ТП",   label: "Технологии и предприемачество" },
     { key: "dipl_fvs",  abbr: "ФВС",  label: "Физическо възпитание и спорт" },
+    { key: "dipl_muz",  abbr: "МУЗ",  label: "Музика" },
 ];
 
 export const ABILITY_EXAMS = [
@@ -45,6 +46,31 @@ export function labelForKey(key) {
     if (LABELS[key]) return LABELS[key];
     if (String(key).startsWith("olimp_")) return "Резултат от олимпиада/състезание";
     return key;
+}
+
+/** Ключове, които се въвеждат като точки 0–100 (НВО и изпити за способности). */
+export const isPointsKey = (key) => key.startsWith("nvo_") || key.startsWith("ability_");
+
+/**
+ * Проверка на въведени точки. Приема запетая; отказва всичко извън 0–100 и повече от 2 знака след десетичната.
+ * @returns {string|null} нормализираната стойност ("" за празно) или null, ако не бива да се приеме
+ */
+export function normalizePoints(raw) {
+    const v = String(raw ?? "").trim().replace(",", ".");
+    if (v === "") return "";
+    if (!/^\d{1,3}(\.\d{0,2})?$/.test(v)) return null;
+    return Number(v) <= 100 ? v : null;
+}
+
+/** Изчиства запазени стойности (localStorage/акаунт): невалидните точки отпадат. */
+export function sanitizeInputs(inputs) {
+    const out = {};
+    for (const [k, v] of Object.entries(inputs || {})) {
+        if (!isPointsKey(k)) { out[k] = v; continue; }
+        const ok = normalizePoints(v);
+        if (ok) out[k] = ok;
+    }
+    return out;
 }
 
 /**

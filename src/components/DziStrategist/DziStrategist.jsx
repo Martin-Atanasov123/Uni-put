@@ -14,6 +14,7 @@ import { dziService } from "@/services/dziService";
 import Seo from "@/components/common/Seo";
 import JsonLd from "@/components/common/JsonLd";
 import DziPlanner from "@/components/DziStrategist/DziPlanner";
+import SpecialtyCombobox from "@/components/common/SpecialtyCombobox";
 import SignupPrompt from "@/components/common/SignupPrompt";
 import { useAuth } from "@/hooks/useAuth";
 
@@ -288,32 +289,14 @@ export default function DziStrategist() {
                         Избери специалност и виж кои ДЗИ участват в балообразуването ѝ.
                     </p>
 
-                    <div style={{ position: "relative", maxWidth: "30rem" }}>
-                        <Search size={16} style={{ position: "absolute", left: "0.875rem", top: "50%", transform: "translateY(-50%)", color: "var(--brand-muted)", pointerEvents: "none" }} />
-                        <input
-                            list="dzi-specialties"
-                            value={query}
-                            onChange={(e) => { setQuery(e.target.value); setLookupSubjects(null); }}
-                            onInput={(e) => { const v = e.target.value; if (specialties.some(s => s.toLowerCase() === v.trim().toLowerCase())) runLookup(v); }}
-                            placeholder="Търси специалност…"
-                            aria-label="Търси специалност"
-                            style={{
-                                width: "100%",
-                                height: "3rem",
-                                padding: "0 1rem 0 2.5rem",
-                                background: "var(--brand-input-bg)",
-                                border: "1px solid var(--brand-input-border)",
-                                borderRadius: "0.75rem",
-                                color: "var(--brand-text)",
-                                fontSize: "0.9375rem",
-                                fontFamily: "inherit",
-                                outline: "none",
-                            }}
-                        />
-                        <datalist id="dzi-specialties">
-                            {specialties.map((s) => <option key={s} value={s} />)}
-                        </datalist>
-                    </div>
+                    <SpecialtyCombobox
+                        options={specialties}
+                        value={query}
+                        onChange={(v) => { setQuery(v); setLookupSubjects(null); }}
+                        onSelect={(name) => { setQuery(name); runLookup(name); }}
+                        placeholder="Търси специалност…"
+                        ariaLabel="Търси специалност"
+                    />
 
                     {lookupLoading && (
                         <p style={{ fontSize: "13px", color: "var(--brand-muted)", marginTop: "1rem" }}>Зареждане…</p>

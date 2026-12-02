@@ -123,3 +123,17 @@ export function matchSpecialtyNames(query, names, { max = 40, minSim = 0.7 } = {
     scored.sort((a, b) => b.score - a.score || a.n.localeCompare(b.n, "bg"));
     return { names: scored.slice(0, max).map((x) => x.n), ignored };
 }
+
+/** Съвпадения: първо имената, които започват с текста, после които го съдържат; накрая сходни. */
+export function filterSpecialties(options, query, { max = 60 } = {}) {
+    const q = query.trim().toLocaleLowerCase("bg");
+    if (!q) return options;
+    const starts = [], contains = [];
+    for (const o of options) {
+        const n = o.toLocaleLowerCase("bg");
+        if (n.startsWith(q)) starts.push(o);
+        else if (n.includes(q)) contains.push(o);
+    }
+    if (starts.length || contains.length) return [...starts, ...contains];
+    return matchSpecialtyNames(query, options, { max }).names;
+}

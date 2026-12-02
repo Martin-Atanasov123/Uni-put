@@ -32,4 +32,19 @@ test("приемът след 7. клас приема основните рез
     await page.getByLabel("НВО математика (точки)").fill("92");
     await expect(page.getByLabel("НВО БЕЛ (точки)")).toHaveValue("88.5");
     await expect(page.getByLabel("НВО математика (точки)")).toHaveValue("92");
+    await page.getByLabel("НВО математика (точки)").fill("150");
+    await expect(page.getByLabel("НВО математика (точки)")).toHaveValue("92");
+    await expect(page.getByText("Точките са от 0 до 100.")).toBeVisible();
+});
+
+test("ДЗИ стратег: избор на специалност от падащото меню (телефон)", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.route("**/rest/v1/rpc/universities_distinct**", (route) =>
+        route.fulfill({ json: ["Информатика", "Информатика и компютърни науки", "Право"] }));
+    await page.goto("/dzi-strateg/");
+    const input = page.locator("#dzi-plan-input");
+    await input.fill("Информатика");
+    await page.getByRole("option", { name: "Информатика и компютърни науки" }).click();
+    await expect(page.getByRole("list", { name: "Избрани специалности" })).toContainText("Информатика и компютърни науки");
+    await expect(input).toHaveValue("");
 });

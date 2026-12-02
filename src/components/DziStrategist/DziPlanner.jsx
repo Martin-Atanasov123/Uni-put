@@ -3,8 +3,9 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { m, AnimatePresence } from "motion/react";
-import { Search, X, ChevronDown, Share2, Check, AlertCircle, Sparkles, Calculator as CalcIcon, ArrowRight } from "lucide-react";
+import { X, ChevronDown, Share2, Check, AlertCircle, Sparkles, Calculator as CalcIcon, ArrowRight } from "lucide-react";
 import SignupPrompt from "@/components/common/SignupPrompt";
+import SpecialtyCombobox from "@/components/common/SpecialtyCombobox";
 import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/lib/supabase";
 import { dziService } from "@/services/dziService";
@@ -21,12 +22,6 @@ const reduced = typeof window !== "undefined" && window.matchMedia?.("(prefers-r
 const card = {
     background: "var(--brand-surface)", border: "1px solid var(--brand-card-border)", borderRadius: "1.25rem",
 };
-const inputStyle = {
-    width: "100%", height: "3rem", padding: "0 1rem 0 2.5rem", background: "var(--brand-input-bg)",
-    border: "1px solid var(--brand-input-border)", borderRadius: "0.75rem", color: "var(--brand-text)",
-    fontSize: "0.9375rem", fontFamily: "inherit", outline: "none",
-};
-
 function SegmentBar({ counts, total }) {
     const seg = (k) => (total ? (counts[k] / total) * 100 : 0);
     return (
@@ -132,10 +127,10 @@ export default function DziPlanner({ specialties }) {
     const noEffect = plan && plan.candidates.every((c) => c.gain === 0);
     const visible = plan ? (showAll ? plan.candidates : plan.candidates.slice(0, 6)) : [];
 
-    const tryAdd = (value) => {
-        const exact = specialties.find((s) => s.toLowerCase() === value.trim().toLowerCase());
-        if (!exact || chosen.includes(exact) || chosen.length >= MAX_CHOSEN) return;
-        setChosen((c) => [...c, exact]);
+    const available = useMemo(() => specialties.filter((s) => !chosen.includes(s)), [specialties, chosen]);
+    const add = (name) => {
+        if (chosen.includes(name) || chosen.length >= MAX_CHOSEN) return;
+        setChosen((c) => [...c, name]);
         setQuery("");
         setExpanded(null);
     };
@@ -158,19 +153,15 @@ export default function DziPlanner({ specialties }) {
             <label htmlFor="dzi-plan-input" style={{ display: "block", fontSize: "12px", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.08em", color: "var(--brand-muted)", marginBottom: "0.5rem" }}>
                 Специалност
             </label>
-            <div style={{ position: "relative", maxWidth: "30rem" }}>
-                <Search size={16} aria-hidden="true" style={{ position: "absolute", left: "0.875rem", top: "50%", transform: "translateY(-50%)", color: "var(--brand-muted)", pointerEvents: "none" }} />
-                <input
-                    id="dzi-plan-input" list="dzi-plan-specialties" value={query} disabled={chosen.length >= MAX_CHOSEN}
-                    onChange={(e) => { setQuery(e.target.value); tryAdd(e.target.value); }}
-                    onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); tryAdd(query); } }}
-                    placeholder={chosen.length >= MAX_CHOSEN ? `Максимум ${MAX_CHOSEN} специалности` : "Напр. Информатика, Право, Медицина…"}
-                    style={inputStyle}
-                />
-                <datalist id="dzi-plan-specialties">
-                    {specialties.filter((s) => !chosen.includes(s)).map((s) => <option key={s} value={s} />)}
-                </datalist>
-            </div>
+            <SpecialtyCombobox
+                id="dzi-plan-input"
+                options={available}
+                value={query}
+                onChange={setQuery}
+                onSelect={add}
+                disabled={chosen.length >= MAX_CHOSEN}
+                placeholder={chosen.length >= MAX_CHOSEN ? `Максимум ${MAX_CHOSEN} специалности` : "Напр. Информатика, Право, Медицина…"}
+            />
 
             {chosen.length > 0 && (
                 <ul aria-label="Избрани специалности" style={{ listStyle: "none", margin: "0.875rem 0 0", padding: 0, display: "flex", flexWrap: "wrap", gap: "0.5rem" }}>
