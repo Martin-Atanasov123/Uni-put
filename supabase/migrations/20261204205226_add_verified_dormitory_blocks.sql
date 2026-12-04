@@ -11,7 +11,9 @@ with verified_blocks(university_id, block_number, city, source_url, source_publi
     ('Софийски университет', 'Блок 52', 'София', 'https://uni-campus.net/общежития/', 'ПСБО – Софийски университет'),
     ('Софийски университет', 'Блок 55', 'София', 'https://uni-campus.net/общежития/', 'ПСБО – Софийски университет'),
     ('Софийски университет', 'Блок 57', 'София', 'https://uni-campus.net/общежития/', 'ПСБО – Софийски университет'),
-    ('Икономически университет - Варна', 'Блок 2', 'Варна', 'https://ue-varna.bg/bg/p/7934/obuchenie/obshtezhitia', 'Икономически университет – Варна')
+    ('Икономически университет - Варна', 'Блок 2', 'Варна', 'https://ue-varna.bg/bg/p/7934/obuchenie/obshtezhitia', 'Икономически университет – Варна'),
+    ('Медицински университет - Плевен', 'Медик 1', 'Плевен', 'https://www.mu-pleven.bg/index.php/bg/structural-units/faculty-of-medicine-2/643-general-information-fvm/8154-2026-02-10-07-18-02', 'Медицински университет – Плевен'),
+    ('Медицински университет - Плевен', 'Медик 2', 'Плевен', 'https://www.mu-pleven.bg/index.php/bg/structural-units/faculty-of-medicine-2/643-general-information-fvm/8154-2026-02-10-07-18-02', 'Медицински университет – Плевен')
 )
 insert into public.dormitories
   (university_id, block_number, city, academic_year, source_url, source_publisher, retrieved_at, verified_at)

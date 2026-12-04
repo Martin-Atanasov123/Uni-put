@@ -34,10 +34,10 @@ export const RIASEC_SPECIALTIES = 910;
 export const CAREERS = 1002;
 
 /** Студентски общежития в базата. */
-export const DORMITORIES = 77;
+export const DORMITORIES = 79;
 
 /** Градове, в които имаме данни за общежития. */
-export const DORMITORY_CITIES = 9;
+export const DORMITORY_CITIES = 10;
 
 /**
  * Стойността в колоната `universities.academic_year`, по която филтрираме всяка
