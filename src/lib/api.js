@@ -20,7 +20,7 @@ const CAREERS_COLS =
 const DORMITORIES_COLS =
     'id,university_id,city,block_number,application_period,monthly_rent_avg,deposit_amount,' +
     'condition_rating,commute_minutes,distance_to_uni_km,google_maps_url,' +
-    'has_private_bathroom,is_renovated,transport_lines';
+    'has_private_bathroom,is_renovated,transport_lines,source_url,source_publisher,verified_at';
 
 // Use stable ordering across pages so the PostgREST response limit cannot
 // silently exclude a career or specialty from the comparison.

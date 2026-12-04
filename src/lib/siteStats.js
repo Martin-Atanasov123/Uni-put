@@ -8,7 +8,7 @@
  * За да ги обновиш след вкарване на нови данни:
  *     node scripts/verify-stats.mjs --fix
  *
- * Последна проверка спрямо Supabase: 2026-11-27
+ * Последна проверка спрямо Supabase: 2026-12-04
  */
 
 /** Брой различни висши училища с данни за прием в базата. */
@@ -34,7 +34,7 @@ export const RIASEC_SPECIALTIES = 910;
 export const CAREERS = 1002;
 
 /** Студентски общежития в базата. */
-export const DORMITORIES = 68;
+export const DORMITORIES = 77;
 
 /** Градове, в които имаме данни за общежития. */
 export const DORMITORY_CITIES = 9;

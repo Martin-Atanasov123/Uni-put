@@ -217,6 +217,12 @@ function DormCard({ dorm }) {
                 )}
             </div>
 
+            {dorm.source_url && (
+                <a href={dorm.source_url} target="_blank" rel="noopener noreferrer"
+                    style={{ color: "var(--brand-cyan)", fontSize: "12px", textDecoration: "underline" }}>
+                    Източник: {dorm.source_publisher || "официална информация"}
+                </a>
+            )}
             {/* Maps link — marginTop: auto подравнява бутона към дъното на всяка
                 карта, така че редовете в grid-а изглеждат подредени дори когато
                 някои карти имат повече badges / application_period / т.н. */}
