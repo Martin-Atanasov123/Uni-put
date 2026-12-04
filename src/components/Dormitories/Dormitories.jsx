@@ -469,9 +469,9 @@ const Dormitories = () => {
                     </div>
                 ) : (
                     <m.div
+                        key={selectedUniversity || "all"}
                         initial="hidden"
-                        whileInView="visible"
-                        viewport={{ once: true, margin: "-40px" }}
+                        animate="visible"
                         variants={{ visible: { transition: { staggerChildren: 0.05 } } }}
                         style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(320px, 1fr))", gap: "1.25rem" }}
                     >
