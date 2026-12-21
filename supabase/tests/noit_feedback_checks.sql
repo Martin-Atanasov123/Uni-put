@@ -1,4 +1,4 @@
--- Проверки на поправките по обратната връзка от НОИТ (т.1, 2, 5, 6).
+-- Проверки на поправките по обратната връзка от НОИТ (т.1, 2, 3, 5, 6).
 -- Само твърдения — нищо не остава в базата (всичко е в ROLLBACK).
 -- Пада с exception при първото несъответствие; при успех връща ред 'ok'.
 --
@@ -155,6 +155,42 @@ begin
   end if;
 end $$;
 
+-- ── „Пиши ни“: лимит за анонимни съобщения ───────────────────────────────────
+select set_config('request.jwt.claims', json_build_object('role', 'anon')::text, true);
+set local role anon;
+do $$
+declare v_sent int := 0;
+begin
+  -- от един подател: 3 на час, четвъртото се спира
+  for i in 1..3 loop
+    insert into public.contact_messages(email, message) values ('NOIT-flood@example.com', 'noit-check съобщение');
+  end loop;
+  begin
+    insert into public.contact_messages(email, message) values ('noit-flood@example.com', 'noit-check съобщение');
+    raise exception 'т.6: четвъртото съобщение от един имейл мина';
+  exception when sqlstate 'PT429' then null;
+  end;
+  -- смяна на имейла не заобикаля общата граница (30 на час)
+  begin
+    for i in 1..40 loop
+      insert into public.contact_messages(email, message) values ('noit-flood-' || i || '@example.com', 'noit-check съобщение');
+      v_sent := v_sent + 1;
+    end loop;
+    raise exception 'т.6: 40 съобщения с различни имейли минаха без лимит';
+  exception when sqlstate 'PT429' then
+    if v_sent + 3 > 30 then raise exception 'т.6: общата граница пусна % съобщения', v_sent + 3; end if;
+  end;
+end $$;
+reset role;
+
+do $$
+begin
+  if exists (select 1 from public.contact_messages
+              where email like 'noit-flood%' and (status <> 'new' or notified_at is not null)) then
+    raise exception 'т.6: клиентът може да подправи статуса на съобщение';
+  end if;
+end $$;
+
 -- ── Структура: каскадни ключове и графици ───────────────────────────────────
 do $$
 begin
@@ -162,6 +198,15 @@ begin
        where conname in ('reports_user_id_fkey', 'reminder_subscriptions_user_id_fkey', 'contact_messages_user_id_fkey')
          and confdeltype = 'c') <> 3 then
     raise exception 'т.1/2: външните ключове не са ON DELETE CASCADE';
+  end if;
+  -- Никой ключ към акаунтите не бива да пречи на изтриването (NO ACTION/RESTRICT).
+  if exists (select 1 from pg_constraint
+              where contype = 'f' and confrelid = 'auth.users'::regclass
+                and connamespace = 'public'::regnamespace and confdeltype in ('a', 'r')) then
+    raise exception 'изтриване: има външен ключ към auth.users без ON DELETE: %',
+      (select string_agg(conname, ', ') from pg_constraint
+        where contype = 'f' and confrelid = 'auth.users'::regclass
+          and connamespace = 'public'::regnamespace and confdeltype in ('a', 'r'));
   end if;
   if exists (select 1 from information_schema.columns
               where table_schema = 'public' and table_name = 'reminder_subscriptions' and column_name = 'notified_event_ids') then
