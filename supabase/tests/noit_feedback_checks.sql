@@ -126,6 +126,10 @@ end $$;
 
 -- ── т.1: изтриване на данните на акаунта ─────────────────────────────────────
 insert into public.reminder_subscriptions(email) values ('noit-only-email@example.com');
+insert into public.contact_messages(name, email, message, user_id) values
+  ('NOIT', 'noit-linked@example.com', 'noit-check', (select uid from t_ctx)),
+  ('NOIT', 'noit-only-email@example.com', 'noit-check', null),
+  ('NOIT', 'noit-someone-else@example.com', 'noit-check', null);
 do $$
 declare v_result jsonb;
 begin
@@ -136,6 +140,16 @@ begin
   if exists (select 1 from public.reminder_subscriptions where email = 'noit-only-email@example.com') then
     raise exception 'т.1: абонаментът по имейла на акаунта остана';
   end if;
+  if exists (select 1 from public.contact_messages
+              where user_id = (select uid from t_ctx) or email = 'noit-only-email@example.com') then
+    raise exception 'т.1: съобщенията от „Пиши ни“ останаха';
+  end if;
+  if not exists (select 1 from public.contact_messages where email = 'noit-someone-else@example.com') then
+    raise exception 'т.1: изтрито беше и чуждо съобщение';
+  end if;
+  if (v_result->>'messages_deleted')::int < 2 then  -- и реалните съобщения на потребителя, ако има
+    raise exception 'т.1: неочакван брой изтрити съобщения %', v_result;
+  end if;
   if (v_result->>'reports_deleted')::int < 5 then
     raise exception 'т.1: неочакван резултат %', v_result;
   end if;
@@ -145,8 +159,13 @@ end $$;
 do $$
 begin
   if (select count(*) from pg_constraint
-       where conname in ('reports_user_id_fkey', 'reminder_subscriptions_user_id_fkey') and confdeltype = 'c') <> 2 then
+       where conname in ('reports_user_id_fkey', 'reminder_subscriptions_user_id_fkey', 'contact_messages_user_id_fkey')
+         and confdeltype = 'c') <> 3 then
     raise exception 'т.1/2: външните ключове не са ON DELETE CASCADE';
+  end if;
+  if exists (select 1 from information_schema.columns
+              where table_schema = 'public' and table_name = 'reminder_subscriptions' and column_name = 'notified_event_ids') then
+    raise exception 'т.3: старата колона notified_event_ids още съществува';
   end if;
   if not exists (select 1 from cron.job where jobname = 'reminder-subscriptions-retention' and active) then
     raise exception 'т.2: няма активен график за срока на съхранение';
