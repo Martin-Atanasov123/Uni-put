@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import { Flag, Camera, Send, X, AlertTriangle, CheckCircle2, Loader2 } from "lucide-react";
 import html2canvas from "html2canvas";
 import { supabase } from "@/lib/supabase";
+import { reportErrorMessage } from "@/lib/reportErrors";
 
 const REPORT_TYPES = [
     { value: "formula_error", label: "Грешна формула / коефициенти" },
@@ -108,7 +109,7 @@ export default function ReportButton({ universityName, specialty }) {
                 screenshot_url: screenshotPath,
                 status: "open",
             });
-            if (insertError) { setError("Грешка при изпращане: " + insertError.message); setSending(false); return; }
+            if (insertError) { setError(reportErrorMessage(insertError)); setSending(false); return; }
             setSent(true);
             setTimeout(() => closeModal(), 2000);
         } catch (err) {

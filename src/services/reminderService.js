@@ -17,7 +17,9 @@ export const reminderService = {
      * Записва имейл за напомняния. universityName = null → всички университети.
      * @returns {Promise<{ ok: boolean, emailPending?: boolean, alreadyConfirmed?: boolean, error?: string }>}
      */
-    async subscribe({ email, universityName = null, userId = null }) {
+    // user_id не се изпраща: функцията взима акаунта от сесията (Authorization),
+    // за да не може абонамент да се върже към чужд акаунт. Подаден userId се игнорира.
+    async subscribe({ email, universityName = null }) {
         const clean = String(email || '').trim().toLowerCase();
         if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(clean)) {
             return { ok: false, error: 'invalid_email' };
@@ -27,7 +29,6 @@ export const reminderService = {
                 action: 'subscribe',
                 email: clean,
                 university_name: universityName || undefined,
-                user_id: userId || undefined,
             },
         });
         if (error) {
