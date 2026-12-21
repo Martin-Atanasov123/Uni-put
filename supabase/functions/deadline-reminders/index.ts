@@ -25,6 +25,7 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
 import { layout, esc } from "./emailLayout.ts";
 import { daysUntil, pendingReminders, whenLabel } from "./schedule.ts";
+import { subscriptionOwner } from "./owner.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -168,10 +169,8 @@ async function handleSubscribe(req: Request, body: Record<string, unknown>) {
 
     if (!EMAIL_RE.test(email) || email.length > 254) return json({ error: "invalid_email" }, 400);
 
-    // Абонаментът се връзва към акаунт само ако имейлът е на същия акаунт —
-    // иначе всеки би могъл да закачи чужд имейл към своя профил или обратно.
-    const user = await sessionUser(req);
-    const userId = user && user.email === email ? user.id : null;
+    // Абонаментът се връзва към акаунт само ако имейлът е на същия акаунт.
+    const userId = subscriptionOwner(await sessionUser(req), email);
 
     // Съществуващо активно/отписано записване за тази двойка (имейл × университет)?
     let q = admin.from("reminder_subscriptions")

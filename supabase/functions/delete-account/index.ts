@@ -17,8 +17,8 @@
 //   4. supabase.auth.admin.deleteUser(user.id). Външните ключове са CASCADE,
 //      така че нищо не може да остане с висящ user_id.
 //
-// admin_audit_log.admin_id е NOT NULL + RESTRICT: акаунт с админ действия
-// не може да се изтрие по този път (очаквано — това е служебен акаунт).
+// Служебни акаунти (admin/moderator) не се изтриват оттук — само администратор
+// ги маха. Одитният журнал не пречи: admin_id става NULL, записът остава.
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
 
@@ -117,6 +117,13 @@ Deno.serve(async (req) => {
     const { data: { user }, error: userErr } = await asUser.auth.getUser();
     if (userErr || !user) return json({ error: "unauthorized" }, 401);
 
+    if (["admin", "moderator"].includes(String(user.app_metadata?.role ?? ""))) {
+        return json({
+            error: "staff_account",
+            message: "Този акаунт е служебен и не може да се изтрие оттук. Помоли администратор да го премахне.",
+        }, 403);
+    }
+
     let summary: Record<string, unknown>;
     try {
         summary = await eraseAccount(user.id, user.email ?? null);
@@ -133,13 +140,7 @@ Deno.serve(async (req) => {
     const { error: delErr } = await admin.auth.admin.deleteUser(user.id);
     if (delErr) {
         console.error("[delete-account] deleteUser failed", user.id, delErr.message);
-        const adminBlocked = /admin_audit_log|foreign key/i.test(delErr.message);
-        return json({
-            error: adminBlocked ? "admin_account" : "delete_failed",
-            message: adminBlocked
-                ? "Този акаунт е служебен и не може да се изтрие оттук."
-                : "Изтриването не мина. Опитай пак или ни пиши.",
-        }, 500);
+        return json({ error: "delete_failed", message: "Изтриването не мина. Опитай пак или ни пиши." }, 500);
     }
 
     console.log("[delete-account] erased", user.id, JSON.stringify(summary));
