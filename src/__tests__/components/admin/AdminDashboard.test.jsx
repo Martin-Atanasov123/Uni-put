@@ -1,14 +1,10 @@
 // @vitest-environment happy-dom
-import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { render, screen, fireEvent, waitFor, cleanup } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import AdminDashboard from "@/components/admin/AdminDashboard";
 import { adminService } from "@/services/adminService";
-
-vi.mock("@/lib/supabaseAdmin", () => {
-  const channel = { on: vi.fn(function () { return this; }), subscribe: vi.fn(function () { return this; }) };
-  return { supabaseAdmin: { channel: vi.fn(() => channel), removeChannel: vi.fn() } };
-});
+import { supabase } from "@/lib/supabase";
 
 vi.mock("@/lib/supabase", () => ({
   supabase: { auth: { getUser: vi.fn().mockResolvedValue({ data: { user: null } }) }, from: vi.fn() }
@@ -16,11 +12,25 @@ vi.mock("@/lib/supabase", () => ({
 
 vi.mock("@/services/adminService", () => ({
   adminService: {
-    list: vi.fn()
+    list: vi.fn(),
+    removeMany: vi.fn(),
   }
 }));
 
+// Журналът: select → order → limit; insert не бива да се вика от клиента.
+const auditBuilder = () => {
+  const builder = {
+    select: vi.fn(() => builder),
+    order: vi.fn(() => builder),
+    limit: vi.fn().mockResolvedValue({ data: [], error: null }),
+    insert: vi.fn(),
+  };
+  return builder;
+};
+
 describe("AdminDashboard", () => {
+  afterEach(cleanup);
+
   beforeEach(() => {
     vi.clearAllMocks();
     adminService.list.mockResolvedValue({
@@ -73,5 +83,27 @@ describe("AdminDashboard", () => {
     fireEvent.click(nextBtn);
 
     await waitFor(() => expect(adminService.list).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({ page: 1 })));
+  });
+
+  it("deletes without writing the audit entry from the browser", async () => {
+    const audit = auditBuilder();
+    supabase.from.mockReturnValue(audit);
+    adminService.removeMany.mockResolvedValue(undefined);
+    window.confirm = vi.fn(() => true);
+
+    const { container } = render(
+      <MemoryRouter>
+        <AdminDashboard />
+      </MemoryRouter>
+    );
+    await screen.findByText("Test Uni");
+
+    fireEvent.click(container.querySelector("thead input[type=checkbox]"));
+    fireEvent.click(screen.getByRole("button", { name: /Изтрий избраните/i }));
+
+    await waitFor(() => expect(adminService.removeMany).toHaveBeenCalledWith(expect.any(String), "id", [1]));
+    // Одитният запис идва от тригера в същата транзакция — клиентът само презарежда журнала.
+    await waitFor(() => expect(audit.limit.mock.calls.length).toBeGreaterThanOrEqual(2));
+    expect(audit.insert).not.toHaveBeenCalled();
   });
 });

@@ -75,8 +75,34 @@ describe("adminService", () => {
     ];
     supabase.from.mockImplementation(() => builders.shift());
 
-    const rows = await adminService.exportAll("test_table");
-    expect(rows).toHaveLength(1001);
+    const batches = [];
+    for await (const batch of adminService.exportBatches("test_table")) batches.push(batch.length);
+    expect(batches).toEqual([1000, 1]);
     expect(supabase.from).toHaveBeenCalledTimes(2);
+  });
+
+  it("serializes each CSV batch as it arrives, quoting objects and quotes", async () => {
+    const builders = [
+      listBuilder({ data: [{ id: 1, name: 'A "quoted"', meta: { k: 1 }, empty: null }], error: null }),
+    ];
+    supabase.from.mockImplementation(() => builders.shift());
+
+    const parts = await adminService.exportCsvParts("test_table");
+    expect(parts.join("")).toBe('id,name,meta,empty\n"1","A ""quoted""","{""k"":1}",\n');
+  });
+
+  it("builds a valid JSON backup across tables without holding all rows first", async () => {
+    const builders = [
+      listBuilder({ data: [{ id: 1 }, { id: 2 }], error: null }),
+    ];
+    supabase.from.mockImplementation(() => builders.shift());
+
+    const parts = await adminService.exportJsonParts([{ id: "tests", table: "test_table" }]);
+    expect(JSON.parse(parts.join(""))).toEqual({ tests: [{ id: 1 }, { id: 2 }] });
+  });
+
+  it("returns no CSV parts for an empty table", async () => {
+    supabase.from.mockImplementation(() => listBuilder({ data: [], error: null }));
+    expect(await adminService.exportCsvParts("test_table")).toEqual([]);
   });
 });

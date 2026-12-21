@@ -1,6 +1,6 @@
 // Административен панел (CRUD) за управление на данни по конфигурация.
 // Включва: динамични формуляри, таблица със селекция/филтър/пагинация,
-// bulk действия, експорт в CSV и резервно копие в JSON, както и локален одит лог.
+// bulk действия, експорт в CSV и резервно копие в JSON, както и одитния журнал от базата.
 import { useEffect, useMemo, useState, useCallback, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import {
@@ -12,7 +12,6 @@ import {
 import { ADMIN_TABLES } from "./adminConfig";
 import { adminService } from "@/services/adminService";
 import { supabase } from "@/lib/supabase";
-import { supabaseAdmin } from "@/lib/supabaseAdmin";
 
 const AdminDashboard = () => {
     const navigate = useNavigate();
@@ -66,28 +65,9 @@ const AdminDashboard = () => {
         }
     };
 
-    const appendAuditEntry = async (action, table, payload) => {
-        try {
-            const { data: { user } } = await supabase.auth.getUser();
-            const { data, error } = await supabase
-                .from("admin_audit_log")
-                .insert([{ admin_id: user.id, action, table_name: table, payload }])
-                .select()
-                .single();
-            if (error) throw error;
-            const entry = {
-                id: data.id,
-                time: data.created_at,
-                action: data.action,
-                table: data.table_name,
-                payload: data.payload
-            };
-            setAuditLog(prev => [entry, ...prev].slice(0, 50));
-        } catch {
-            // Записът в одитния журнал не бива да е тих — админът трябва да знае.
-            setStatus({ type: "error", msg: "Действието е изпълнено, но не успя да се запише в одитния журнал." });
-        }
-    };
+    // Одитният запис се прави от тригер log_admin_action в същата транзакция
+    // като промяната (миграция 20261221200200_atomic_admin_audit.sql) — или и
+    // двете, или нищо. Клиентът само презарежда журнала.
 
     const [debouncedQuery, setDebouncedQuery] = useState("");
 
@@ -130,28 +110,9 @@ const AdminDashboard = () => {
         loadData({ page: 0 });
     }, [activeTableId, debouncedQuery, loadData]);
 
-    // --- Real-time Subscription ---
-    useEffect(() => {
-        if (!activeTable) return;
-
-        // Инициализиране на Real-time канал за текущата таблица.
-        // Това позволява автоматично обновяване на UI при INSERT, UPDATE или DELETE събития в Supabase.
-        const channel = supabaseAdmin
-            .channel(`admin_realtime_${activeTable.table}`)
-            .on(
-                "postgres_changes",
-                { event: "*", schema: "public", table: activeTable.table },
-                () => {
-                    loadData();
-                }
-            )
-            .subscribe();
-
-        return () => {
-            // Премахване на субскрипцията при смяна на таблица или демонтиране на компонента.
-            supabaseAdmin.removeChannel(channel);
-        };
-    }, [activeTable, loadData]);
+    // Realtime абонамент няма: таблиците не са в публикацията supabase_realtime
+    // (на живо тя е празна), така че каналът никога не получаваше събития.
+    // Данните се презареждат след всяко действие и с бутона „Обнови“.
 
     // --- Manual Refresh Handler ---
     const handleManualRefresh = async () => {
@@ -252,11 +213,11 @@ const AdminDashboard = () => {
                     editingRow[activeTable.primaryKey],
                     payload
                 );
-                appendAuditEntry("UPDATE", activeTable.table, { id: editingRow[activeTable.primaryKey], payload });
+                loadAuditLog();
                 setStatus({ type: "success", msg: "Записът е обновен успешно." });
             } else {
-                const created = await adminService.create(activeTable.table, payload);
-                appendAuditEntry("CREATE", activeTable.table, created);
+                await adminService.create(activeTable.table, payload);
+                loadAuditLog();
                 setStatus({ type: "success", msg: "Нов запис е създаден успешно." });
             }
             setEditingRow(null);
@@ -290,7 +251,7 @@ const AdminDashboard = () => {
         setStatus({ type: "loading", msg: "Изтриване..." });
         try {
             await adminService.removeMany(activeTable.table, activeTable.primaryKey, selection);
-            appendAuditEntry("DELETE", activeTable.table, { ids: selection });
+            loadAuditLog();
             setSelection([]);
             setStatus({ type: "success", msg: "Избраните записи са изтрити." });
             await loadData({ useCache: false });
@@ -304,26 +265,12 @@ const AdminDashboard = () => {
         if (!activeTable) return;
         setStatus({ type: "loading", msg: "Експорт..." });
         try {
-            const rows = await adminService.exportAll(activeTable.table);
-            if (!rows.length) {
+            const parts = await adminService.exportCsvParts(activeTable.table);
+            if (!parts.length) {
                 setStatus({ type: "success", msg: "Няма данни за експорт." });
                 return;
             }
-            const headers = Object.keys(rows[0]);
-            const csvRows = [
-                headers.join(","),
-                ...rows.map((row) =>
-                    headers
-                        .map((h) => {
-                            const value = row[h];
-                            if (value == null) return "";
-                            if (typeof value === "object") return `"${JSON.stringify(value).replace(/"/g, '""')}"`;
-                            return `"${String(value).replace(/"/g, '""')}"`;
-                        })
-                        .join(",")
-                )
-            ];
-            const blob = new Blob([csvRows.join("\n")], { type: "text/csv;charset=utf-8;" });
+            const blob = new Blob(parts, { type: "text/csv;charset=utf-8;" });
             const url = URL.createObjectURL(blob);
             const link = document.createElement("a");
             link.href = url;
@@ -339,11 +286,8 @@ const AdminDashboard = () => {
     const exportBackupJson = async () => {
         setStatus({ type: "loading", msg: "Създаване на бекъп..." });
         try {
-            const payload = {};
-            for (const table of ADMIN_TABLES) {
-                payload[table.id] = await adminService.exportAll(table.table);
-            }
-            const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+            const parts = await adminService.exportJsonParts(ADMIN_TABLES);
+            const blob = new Blob(parts, { type: "application/json" });
             const url = URL.createObjectURL(blob);
             const link = document.createElement("a");
             link.href = url;

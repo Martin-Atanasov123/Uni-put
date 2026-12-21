@@ -72,18 +72,58 @@ export const adminService = {
     if (error) throw error;
   },
 
-  // Експортът по дефиниция обхожда всички записи, но на ограничени партиди.
-  async exportAll(table) {
+  // Обхожда таблицата на партиди от EXPORT_BATCH_SIZE реда. Извикващият
+  // сериализира всяка партида веднага и я изпуска, така че като обекти в паметта
+  // стои най-много една партида, а не цялата таблица.
+  async *exportBatches(table) {
     const config = getConfig(table);
-    const rows = [];
     for (let start = 0; ; start += EXPORT_BATCH_SIZE) {
       const request = applyStableOrder(supabase.from(table).select("*"), config);
       const { data, error } = await request.range(start, start + EXPORT_BATCH_SIZE - 1);
       if (error) throw error;
       const batch = data || [];
-      rows.push(...batch);
-      if (batch.length < EXPORT_BATCH_SIZE) break;
+      if (batch.length) yield batch;
+      if (batch.length < EXPORT_BATCH_SIZE) return;
     }
-    return rows;
+  },
+
+  /** CSV като части за Blob: заглавен ред по колоните на първия запис. */
+  async exportCsvParts(table) {
+    const parts = [];
+    let headers = null;
+    for await (const batch of this.exportBatches(table)) {
+      if (!headers) {
+        headers = Object.keys(batch[0]);
+        parts.push(headers.join(",") + "\n");
+      }
+      parts.push(batch.map((row) => toCsvRow(row, headers)).join("\n") + "\n");
+    }
+    return parts;
+  },
+
+  /** JSON бекъп на няколко таблици като части за Blob: { [id]: [редове] }. */
+  async exportJsonParts(tables) {
+    const parts = ["{"];
+    for (const [index, { id, table }] of tables.entries()) {
+      parts.push(`${index ? "," : ""}\n${JSON.stringify(id)}:[`);
+      let first = true;
+      for await (const batch of this.exportBatches(table)) {
+        parts.push((first ? "" : ",") + batch.map((row) => JSON.stringify(row)).join(","));
+        first = false;
+      }
+      parts.push("]");
+    }
+    parts.push("\n}\n");
+    return parts;
   },
 };
+
+function toCsvCell(value) {
+  if (value == null) return "";
+  const text = typeof value === "object" ? JSON.stringify(value) : String(value);
+  return `"${text.replace(/"/g, '""')}"`;
+}
+
+export function toCsvRow(row, headers) {
+  return headers.map((h) => toCsvCell(row[h])).join(",");
+}
