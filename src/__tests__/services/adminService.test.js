@@ -87,7 +87,7 @@ describe("adminService", () => {
     ];
     supabase.from.mockImplementation(() => builders.shift());
 
-    const parts = await adminService.exportCsvParts("test_table");
+    const parts = await Array.fromAsync(adminService.exportCsvParts("test_table"));
     expect(parts.join("")).toBe('id,name,meta,empty\n"1","A ""quoted""","{""k"":1}",\n');
   });
 
@@ -97,12 +97,12 @@ describe("adminService", () => {
     ];
     supabase.from.mockImplementation(() => builders.shift());
 
-    const parts = await adminService.exportJsonParts([{ id: "tests", table: "test_table" }]);
+    const parts = await Array.fromAsync(adminService.exportJsonParts([{ id: "tests", table: "test_table" }]));
     expect(JSON.parse(parts.join(""))).toEqual({ tests: [{ id: 1 }, { id: 2 }] });
   });
 
   it("returns no CSV parts for an empty table", async () => {
     supabase.from.mockImplementation(() => listBuilder({ data: [], error: null }));
-    expect(await adminService.exportCsvParts("test_table")).toEqual([]);
+    expect(await Array.fromAsync(adminService.exportCsvParts("test_table"))).toEqual([]);
   });
 });

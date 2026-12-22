@@ -43,7 +43,6 @@ import {
     Lightbulb,
     Target,
     Zap,
-    Copy,
     Check,
     Share2,
     Download,
@@ -55,11 +54,13 @@ import {
     Lock,
     Users,
 } from "lucide-react";
+import DziConverter from "./DziConverter";
+import { buildShareUrl, drawCalcResultCard } from "./resultCard";
 import GradeInputSection from "./GradeInputSection";
 import DeadlineReminder from "@/components/common/DeadlineReminder";
 import { calcStatsService } from "@/services/calcStatsService";
 import { CALC_HISTORY_KEY, historyKey, nextHistoryPoints, readLocalHistory, CHANCE_BAND_META, CHANCE_TONES } from "@/lib/calcHistory";
-import { copyText, wrapText, roundRect, shareOrCopyLink, shareOrDownloadCanvas } from "@/lib/shareCard";
+import { shareOrCopyLink, shareOrDownloadCanvas } from "@/lib/shareCard";
 import ReportButton from "./ReportButton";
 import PlovdivCalculator from "./PlovdivCalculator";
 import { plovdivProgram } from "@/lib/plovdivScore";
@@ -114,37 +115,6 @@ const HOW_STEPS = [
     { icon: Target,        num: "04", title: "Виж резултата",     desc: "Получаваш своя конкурсен бал и сравнение с историческия среден бал за прием." },
 ];
 
-// ── DZI points → grade conversion ───────────────────────────────────────────
-const DZI_BANDS = [
-    { min: 0,     max: 29.75, label: "Слаб",        grade_min: 2.00, grade_max: 2.00, color: "var(--danger)", bg: "var(--danger-bg)", border: "color-mix(in srgb, var(--danger) 34%, transparent)" },
-    { min: 30,    max: 40.5,  label: "Среден",      grade_min: 3.00, grade_max: 3.99, color: "var(--c-rust)", bg: "color-mix(in srgb, var(--c-rust) 10%, transparent)", border: "color-mix(in srgb, var(--c-rust) 32%, transparent)" },
-    { min: 40.75, max: 62.25, label: "Добър",       grade_min: 4.00, grade_max: 4.99, color: "var(--warning)", bg: "var(--warning-bg)", border: "color-mix(in srgb, var(--warning) 34%, transparent)" },
-    { min: 62.5,  max: 83.75, label: "Много добър", grade_min: 5.00, grade_max: 5.49, color: "var(--brand-cyan)", bg: "var(--brand-subtle)", border: "color-mix(in srgb, var(--brand-cyan) 32%, transparent)" },
-    { min: 84,    max: 94.75, label: "Отличен",     grade_min: 5.50, grade_max: 5.99, color: "var(--brand-cyan)", bg: "var(--brand-subtle)", border: "color-mix(in srgb, var(--brand-cyan) 32%, transparent)" },
-    { min: 95,    max: 100,   label: "Отличен 6",   grade_min: 6.00, grade_max: 6.00, color: "var(--success)", bg: "var(--success-bg)", border: "color-mix(in srgb, var(--success) 34%, transparent)" },
-];
-
-function dziToGrade(pts) {
-    const p = Math.max(0, Math.min(100, pts));
-    // Bug fix: DZI_BANDS имат микро-gap-ове между upper bound и следващото lower bound
-    // (напр. 83.75 → 84). Стойности като 83.8, 29.8, 40.6, 62.3, 94.8 пропадаха
-    // в дупките и find() връщаше undefined → fallback на "Слаб" (грешка от user).
-    // Решение: проверявай долна граница на ТЕКУЩАТА и долна граница на СЛЕДВАЩАТА band.
-    const band = DZI_BANDS.find((b, i) => {
-        const next = DZI_BANDS[i + 1];
-        return p >= b.min && (next ? p < next.min : p <= b.max);
-    }) ?? DZI_BANDS[0];
-    let grade;
-    if (band.grade_min === band.grade_max) {
-        grade = band.grade_min;
-    } else {
-        // Clamp t in [0, 1] за да не overflow-ва grade при точки точно на upper bound.
-        const t = Math.min(1, Math.max(0, (p - band.min) / (band.max - band.min)));
-        grade = band.grade_min + t * (band.grade_max - band.grade_min);
-    }
-    return { grade: +grade.toFixed(2), band };
-}
-
 // ── Шанс за прием ────────────────────────────────────────────────────────────
 // Качествен ориентир, НЕ процент. Одитите са изрични: с ~1 година история на
 // повечето програми не може да се твърди статистическа вероятност. Показваме
@@ -172,140 +142,6 @@ function admissionChanceBand(score, minBall, maxBall) {
         : marginPct >= -10 ? "borderline"
         : "low";
     return { key, ...CHANCE_BAND_META[key], blurb: CHANCE_BLURBS[key] };
-}
-
-// ── Споделяне на резултат ────────────────────────────────────────────────────
-// Growth move (CLAUDE.md §11): моментът след разкриване на бала е най-силният
-// за споделяне. Дава се (1) линк, който отваря калкулатора със същата
-// специалност — приятелят въвежда СВОИ оценки (нула PII в URL-а), и (2) канава
-// картинка за screenshot в Viber/WhatsApp/Instagram.
-
-function buildShareUrl(specialty, university) {
-    const p = new URLSearchParams({ specialty });
-    if (university) p.set("university", university);
-    return `${window.location.origin}/calculator/?${p.toString()}`;
-}
-
-// Рисува 1080×1350 (4:5) картинка на резултата — без външни шрифтове/asset-и,
-// за да е надеждно във всеки браузър. Връща canvas.
-function drawCalcResultCard({ university, specialty, score, maxBall, chance, marginPts, minBall, minYear }) {
-    const W = 1080;
-    const PAD = 88;
-    const INNER = W - PAD * 2;
-    const canvas = document.createElement("canvas");
-    const ctx = canvas.getContext("2d");
-    const font = (size, weight = 400) =>
-        `${weight} ${size}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif`;
-    const mono = (size, weight = 400) =>
-        `${weight} ${size}px ui-monospace, "SF Mono", Menlo, Consolas, monospace`;
-
-    // ── Фаза 1: пресмятаме реда, за да оразмерим канавата по съдържанието
-    ctx.font = font(28, 600);
-    const uniLines = wrapText(ctx, university, INNER).slice(0, 2);
-    ctx.font = font(58, 800);
-    const specLines = wrapText(ctx, specialty, INNER).slice(0, 2);
-
-    const LOGO_BLOCK = 96;
-    const uniH = uniLines.length * 40;
-    const specH = specLines.length * 70;
-    const scoreBlockH = 176 + 56;      // число + подредове
-    const bandH = chance ? 200 : 0;
-    const bandGap = chance ? 56 : 0;
-    const contentH = LOGO_BLOCK + 34 + uniH + 20 + specH + 48 + scoreBlockH + bandGap + bandH;
-    const FOOTER = 90;
-    const H = Math.round(PAD + contentH + FOOTER + PAD);
-
-    canvas.width = W; canvas.height = H;
-
-    // ── Фаза 2: рисуване
-    ctx.fillStyle = "#0F172A";
-    ctx.fillRect(0, 0, W, H);
-    const glow = ctx.createRadialGradient(W * 0.82, H * 0.16, 0, W * 0.82, H * 0.16, W * 0.85);
-    glow.addColorStop(0, "rgba(23,86,217,0.16)");
-    glow.addColorStop(1, "rgba(23,86,217,0)");
-    ctx.fillStyle = glow;
-    ctx.fillRect(0, 0, W, H);
-    ctx.textBaseline = "alphabetic";
-
-    // Лого
-    ctx.fillStyle = "#1756D9";
-    ctx.fillRect(PAD, PAD, 8, 40);
-    ctx.fillStyle = "#F1F5F9";
-    ctx.font = font(38, 800);
-    ctx.fillText("УниПът", PAD + 24, PAD + 32);
-
-    // Университет + специалност
-    let y = PAD + LOGO_BLOCK + 34;
-    ctx.fillStyle = "#94A3B8";
-    ctx.font = font(28, 600);
-    for (const line of uniLines) { ctx.fillText(line, PAD, y); y += 40; }
-    y += 20;
-    ctx.fillStyle = "#F1F5F9";
-    ctx.font = font(58, 800);
-    for (const line of specLines) { ctx.fillText(line, PAD, y); y += 70; }
-
-    // Бал — голямо число с cyan→violet градиент
-    y += 48 + 176;
-    ctx.font = mono(176, 900);
-    const scoreText = score.toFixed(2);
-    const scoreW = ctx.measureText(scoreText).width;
-    const grad = ctx.createLinearGradient(PAD, 0, PAD + scoreW, 0);
-    grad.addColorStop(0, "#1756D9");
-    grad.addColorStop(1, "#1756D9");
-    ctx.fillStyle = grad;
-    ctx.fillText(scoreText, PAD, y);
-    if (maxBall) {
-        ctx.fillStyle = "#64748B";
-        ctx.font = font(40, 700);
-        ctx.fillText(`/ ${Number(maxBall)}`, PAD + scoreW + 22, y);
-    }
-    ctx.fillStyle = "#64748B";
-    ctx.font = font(24, 700);
-    ctx.fillText("КОНКУРСЕН БАЛ", PAD + 4, y + 44);
-    if (minBall != null) {
-        ctx.fillStyle = "#94A3B8";
-        ctx.font = font(26, 500);
-        ctx.textAlign = "right";
-        ctx.fillText(`минимален бал ${minYear || ""}: ${minBall.toFixed(2)}`, W - PAD, y + 44);
-        ctx.textAlign = "left";
-    }
-
-    // Лента „шанс за прием"
-    if (chance) {
-        const tone = { green: "#10b981", amber: "#FBBF24", red: "#f87171" }[chance.tone];
-        y += bandGap;
-        roundRect(ctx, PAD, y, INNER, bandH, 24);
-        ctx.fillStyle = tone + "1A"; // ~10% алфа
-        ctx.fill();
-        ctx.strokeStyle = tone;
-        ctx.lineWidth = 2;
-        ctx.stroke();
-
-        ctx.fillStyle = "#94A3B8";
-        ctx.font = font(24, 700);
-        ctx.fillText("ШАНС ЗА ПРИЕМ", PAD + 44, y + 56);
-        ctx.fillStyle = tone;
-        ctx.font = font(56, 800);
-        ctx.fillText(chance.label, PAD + 44, y + 118);
-        if (marginPts != null) {
-            ctx.fillStyle = "#94A3B8";
-            ctx.font = font(28, 600);
-            const sign = marginPts >= 0 ? "+" : "−";
-            ctx.fillText(`${sign}${Math.abs(marginPts).toFixed(2)} т. спрямо миналогодишния праг`, PAD + 44, y + 162);
-        }
-    }
-
-    // Футър
-    ctx.fillStyle = "#64748B";
-    ctx.font = font(28, 700);
-    ctx.fillText("uniput.eu", PAD, H - PAD);
-    ctx.fillStyle = "#94A3B8";
-    ctx.font = font(26, 500);
-    ctx.textAlign = "right";
-    ctx.fillText("Изчисли своя бал безплатно", W - PAD, H - PAD);
-    ctx.textAlign = "left";
-
-    return canvas;
 }
 
 // ── Formula legend ───────────────────────────────────────────────────────────
@@ -367,9 +203,7 @@ export default function CalculatorPage() {
     const [selectedSpecialtyName, setSelectedSpecialtyName] = useState("");
     const [grades, setGrades] = useState({});
     const [pendingSpecialty, setPendingSpecialty] = useState(null);
-    const [dziPoints, setDziPoints] = useState("");
-    const [dziError, setDziError] = useState("");
-    const [copied, setCopied] = useState(false);
+
     const [shareFeedback, setShareFeedback] = useState(null); // { id, kind: "link" | "image" }
     const [loadError, setLoadError] = useState(null);
     const location = useLocation();
@@ -401,31 +235,12 @@ export default function CalculatorPage() {
         });
     };
 
-    const handleDziChange = (e) => {
-        const val = e.target.value;
-        setDziPoints(val);
-        if (val === "" || val === "-") { setDziError(""); return; }
-        const num = parseFloat(val);
-        if (isNaN(num)) {
-            setDziError("Въведи валидно число.");
-        } else if (num < 0) {
-            setDziError("Точките не могат да са отрицателни.");
-        } else if (num > 100) {
-            setDziError("Максималният брой точки е 100.");
-        } else {
-            setDziError("");
-        }
-    };
-
-    const dziResult = dziPoints !== "" && !dziError && !isNaN(parseFloat(dziPoints))
-        ? dziToGrade(parseFloat(dziPoints))
-        : null;
-
-    const copyGrade = () => {
-        if (!dziResult) return;
-        copyText(String(dziResult.grade));
-        setCopied(true);
-        setTimeout(() => setCopied(false), 2000);
+    const handleGateFacebookSignup = () => {
+        const dest = `${location.pathname}${location.search}`;
+        supabase.auth.signInWithOAuth({
+            provider: "facebook",
+            options: { redirectTo: `${SAFE_ORIGIN}${dest}` },
+        });
     };
 
     const flashShare = (id, kind) => {
@@ -1098,157 +913,7 @@ export default function CalculatorPage() {
                 )}
 
                 {/* DZI → Grade Converter — shown only when no faculty selected AND dropdown is closed */}
-                {!selectedFaculty && !isFacultyDropdownOpen && (
-                    <m.div
-                        initial={{ opacity: 0, y: 16 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        transition={{ duration: 0.5, delay: 0.22 }}
-                        style={{ background: S.surface, backdropFilter: "blur(12px)", border: `1px solid ${S.border}`, borderRadius: "1.25rem", padding: "1.5rem", marginBottom: "2rem" }}
-                    >
-                        {/* Header */}
-                        <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", marginBottom: "1.25rem" }}>
-                            <div style={{ padding: "0.375rem", borderRadius: "0.5rem", background: "linear-gradient(135deg,rgba(23,86,217,0.12),rgba(23,86,217,0.12))", display: "inline-flex" }}>
-                                <Zap size={15} style={{ color: "var(--brand-cyan)" }} />
-                            </div>
-                            <h2 style={{ fontSize: "14px", fontWeight: 800, color: "var(--brand-text)", margin: 0 }}>
-                                Конвертор: точки от ДЗИ → оценка
-                            </h2>
-                        </div>
-
-                        {/* Input + Slider */}
-                        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "1rem", alignItems: "center", marginBottom: "1.25rem" }}>
-                            <div>
-                                <label style={{ fontSize: "11px", fontWeight: 700, color: "var(--brand-muted)", textTransform: "uppercase", letterSpacing: "0.1em", display: "block", marginBottom: "0.4rem" }}>
-                                    Точки (0 – 100)
-                                </label>
-                                <input
-                                    type="number"
-                                    min="0"
-                                    max="100"
-                                    step="0.25"
-                                    placeholder="напр. 74.5"
-                                    value={dziPoints}
-                                    onChange={handleDziChange}
-                                    style={{
-                                        ...S.input,
-                                        fontFamily: "monospace",
-                                        fontSize: "1.1rem",
-                                        fontWeight: 700,
-                                        borderColor: dziError ? "rgba(248,113,113,0.6)" : undefined,
-                                    }}
-                                    onFocus={e => { e.target.style.borderColor = dziError ? "rgba(248,113,113,0.6)" : "rgba(23,86,217,0.5)"; }}
-                                    onBlur={e => { e.target.style.borderColor = dziError ? "rgba(248,113,113,0.6)" : "var(--brand-input-border)"; }}
-                                />
-                                {dziError && (
-                                    <p style={{
-                                        marginTop: "0.35rem",
-                                        fontSize: "11px",
-                                        fontWeight: 600,
-                                        color: "#fca5a5",
-                                        display: "flex",
-                                        alignItems: "center",
-                                        gap: "0.3rem",
-                                    }}>
-                                        <AlertCircle size={11} /> {dziError}
-                                    </p>
-                                )}
-                            </div>
-
-                            {/* Live result */}
-                            <div style={{
-                                padding: "1rem",
-                                borderRadius: "0.875rem",
-                                background: dziResult ? dziResult.band.bg : "var(--brand-border)",
-                                border: `2px solid ${dziResult ? dziResult.band.border : "var(--brand-border)"}`,
-                                textAlign: "center",
-                                transition: "all 0.3s",
-                                minHeight: "3rem",
-                                display: "flex",
-                                flexDirection: "column",
-                                alignItems: "center",
-                                justifyContent: "center",
-                                gap: "0.2rem",
-                                position: "relative",
-                            }}>
-                                {dziResult ? (
-                                    <>
-                                        <span style={{ fontSize: "2.25rem", fontWeight: 900, lineHeight: 1, letterSpacing: "-0.04em", color: dziResult.band.color, fontFamily: "monospace" }}>
-                                            {dziResult.grade.toFixed(2)}
-                                        </span>
-                                        <span style={{ fontSize: "11px", fontWeight: 700, color: dziResult.band.color, textTransform: "uppercase", letterSpacing: "0.08em" }}>
-                                            {dziResult.band.label}
-                                        </span>
-                                        <button
-                                            type="button"
-                                            onClick={copyGrade}
-                                            title="Копирай оценката"
-                                            style={{
-                                                position: "absolute", top: "0.5rem", right: "0.5rem",
-                                                background: "none", border: "none", cursor: "pointer",
-                                                color: dziResult.band.color, opacity: 0.6, padding: "2px",
-                                                display: "flex", alignItems: "center",
-                                            }}
-                                        >
-                                            {copied ? <Check size={13} /> : <Copy size={13} />}
-                                        </button>
-                                    </>
-                                ) : (
-                                    <span style={{ fontSize: "13px", color: "var(--brand-muted)", fontWeight: 600 }}>
-                                        Въведи точки
-                                    </span>
-                                )}
-                            </div>
-                        </div>
-
-                        {/* Slider */}
-                       
-
-                        {/* Reference table */}
-                        <div style={{ borderTop: "1px solid var(--brand-border)", paddingTop: "1rem" }}>
-                            <p style={{ fontSize: "11px", fontWeight: 700, color: "var(--brand-muted)", textTransform: "uppercase", letterSpacing: "0.1em", marginBottom: "0.625rem" }}>
-                                Скала за оценяване
-                            </p>
-                            <div style={{ display: "flex", flexDirection: "column", gap: "0.3rem" }}>
-                                {DZI_BANDS.map(b => {
-                                    const isActive = dziResult?.band.label === b.label;
-                                    return (
-                                        <div
-                                            key={b.label}
-                                            style={{
-                                                display: "grid",
-                                                gridTemplateColumns: "1fr 2fr 1fr",
-                                                alignItems: "center",
-                                                gap: "0.75rem",
-                                                padding: "0.4rem 0.75rem",
-                                                borderRadius: "0.5rem",
-                                                background: isActive ? b.bg : "transparent",
-                                                border: `1px solid ${isActive ? b.border : "transparent"}`,
-                                                transition: "all 0.25s",
-                                            }}
-                                        >
-                                            <span style={{ fontSize: "12px", fontWeight: 700, color: b.color }}>
-                                                {b.label}
-                                            </span>
-                                            <div style={{ height: "6px", borderRadius: "999px", background: "var(--brand-border)", overflow: "hidden" }}>
-                                                <div style={{
-                                                    height: "100%",
-                                                    borderRadius: "999px",
-                                                    background: b.color,
-                                                    width: `${b.max}%`,
-                                                    opacity: isActive ? 1 : 0.35,
-                                                    transition: "opacity 0.25s",
-                                                }} />
-                                            </div>
-                                            <span style={{ fontSize: "11px", color: "var(--brand-muted)", textAlign: "right", fontFamily: "monospace" }}>
-                                                {b.min} – {b.max} т.
-                                            </span>
-                                        </div>
-                                    );
-                                })}
-                            </div>
-                        </div>
-                    </m.div>
-                )}
+                <DziConverter visible={!selectedFaculty && !isFacultyDropdownOpen} styles={S} />
 
                 {/* Formula legend — shown only when no faculty selected AND dropdown is closed */}
                 {!selectedFaculty && !isFacultyDropdownOpen && (
@@ -1395,6 +1060,20 @@ export default function CalculatorPage() {
                                     <path d="M12 5.38c1.62 0 3.06.56 4.21 1.66l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" fill="#EA4335" />
                                 </svg>
                                 Продължи с Google
+                            </button>
+                            <button
+                                type="button"
+                                onClick={handleGateFacebookSignup}
+                                style={{
+                                    display: "inline-flex", alignItems: "center", gap: "0.625rem",
+                                    height: "3rem", padding: "0 1.25rem",
+                                    background: "var(--brand-surface)", border: "1px solid var(--brand-input-border)",
+                                    borderRadius: "0.75rem", color: "var(--brand-text)", fontSize: "14px",
+                                    fontWeight: 700, cursor: "pointer", fontFamily: "inherit",
+                                }}
+                            >
+                                <span aria-hidden="true" style={{ color: "var(--brand-cyan)", fontWeight: 900, fontSize: "20px" }}>f</span>
+                                Продължи с Facebook
                             </button>
                             <Link
                                 to="/register"

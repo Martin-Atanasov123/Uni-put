@@ -10,6 +10,7 @@ import {
     FileJson, FileSpreadsheet, Settings, ExternalLink, Flag
 } from "lucide-react";
 import { ADMIN_TABLES } from "./adminConfig";
+import { saveExport } from "./saveExport";
 import { adminService } from "@/services/adminService";
 import { supabase } from "@/lib/supabase";
 
@@ -265,20 +266,11 @@ const AdminDashboard = () => {
         if (!activeTable) return;
         setStatus({ type: "loading", msg: "Експорт..." });
         try {
-            const parts = await adminService.exportCsvParts(activeTable.table);
-            if (!parts.length) {
-                setStatus({ type: "success", msg: "Няма данни за експорт." });
-                return;
-            }
-            const blob = new Blob(parts, { type: "text/csv;charset=utf-8;" });
-            const url = URL.createObjectURL(blob);
-            const link = document.createElement("a");
-            link.href = url;
-            link.download = `${activeTable.id}_export_${new Date().toISOString().split('T')[0]}.csv`;
-            link.click();
-            URL.revokeObjectURL(url);
-            setStatus({ type: "success", msg: "CSV файлът е изтеглен." });
+            const saved = await saveExport(adminService.exportCsvParts(activeTable.table),
+                `${activeTable.id}_export_${new Date().toISOString().slice(0, 10)}.csv`, "text/csv");
+            setStatus({ type: "success", msg: saved ? "CSV файлът е записан." : "Няма данни за експорт." });
         } catch (err) {
+            if (err.name === "AbortError") { setStatus({}); return; }
             setStatus({ type: "error", msg: "Грешка при експорт: " + err.message });
         }
     };
@@ -286,16 +278,11 @@ const AdminDashboard = () => {
     const exportBackupJson = async () => {
         setStatus({ type: "loading", msg: "Създаване на бекъп..." });
         try {
-            const parts = await adminService.exportJsonParts(ADMIN_TABLES);
-            const blob = new Blob(parts, { type: "application/json" });
-            const url = URL.createObjectURL(blob);
-            const link = document.createElement("a");
-            link.href = url;
-            link.download = `uniput_full_backup_${new Date().toISOString().split('T')[0]}.json`;
-            link.click();
-            URL.revokeObjectURL(url);
-            setStatus({ type: "success", msg: "Пълен бекъп е изтеглен." });
+            await saveExport(adminService.exportJsonParts(ADMIN_TABLES),
+                `uniput_full_backup_${new Date().toISOString().slice(0, 10)}.json`, "application/json");
+            setStatus({ type: "success", msg: "Бекъпът е записан." });
         } catch (err) {
+            if (err.name === "AbortError") { setStatus({}); return; }
             setStatus({ type: "error", msg: "Грешка при бекъп: " + err.message });
         }
     };

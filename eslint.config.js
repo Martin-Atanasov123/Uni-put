@@ -5,7 +5,7 @@ import reactRefresh from 'eslint-plugin-react-refresh'
 
 export default [
   // dist — build изход; list-tables.js и sync-local-db.js — локални скриптове извън git (.gitignore)
-  { ignores: ['dist', 'list-tables.js', 'sync-local-db.js'] },
+  { ignores: ['dist', 'outputs/**', 'list-tables.js', 'sync-local-db.js'] },
   {
     files: ['**/*.{js,jsx}'],
     languageOptions: {

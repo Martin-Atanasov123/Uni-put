@@ -88,33 +88,30 @@ export const adminService = {
   },
 
   /** CSV като части за Blob: заглавен ред по колоните на първия запис. */
-  async exportCsvParts(table) {
-    const parts = [];
+  async *exportCsvParts(table) {
     let headers = null;
     for await (const batch of this.exportBatches(table)) {
       if (!headers) {
         headers = Object.keys(batch[0]);
-        parts.push(headers.join(",") + "\n");
+        yield headers.join(",") + "\n";
       }
-      parts.push(batch.map((row) => toCsvRow(row, headers)).join("\n") + "\n");
+      yield batch.map((row) => toCsvRow(row, headers)).join("\n") + "\n";
     }
-    return parts;
   },
 
   /** JSON бекъп на няколко таблици като части за Blob: { [id]: [редове] }. */
-  async exportJsonParts(tables) {
-    const parts = ["{"];
+  async *exportJsonParts(tables) {
+    yield "{";
     for (const [index, { id, table }] of tables.entries()) {
-      parts.push(`${index ? "," : ""}\n${JSON.stringify(id)}:[`);
+      yield `${index ? "," : ""}\n${JSON.stringify(id)}:[`;
       let first = true;
       for await (const batch of this.exportBatches(table)) {
-        parts.push((first ? "" : ",") + batch.map((row) => JSON.stringify(row)).join(","));
+        yield (first ? "" : ",") + batch.map((row) => JSON.stringify(row)).join(",");
         first = false;
       }
-      parts.push("]");
+      yield "]";
     }
-    parts.push("\n}\n");
-    return parts;
+    yield "\n}\n";
   },
 };
 
